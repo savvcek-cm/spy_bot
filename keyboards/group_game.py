@@ -43,6 +43,10 @@ def room_actions_keyboard(
 
     if is_owner and not is_started:
         builder.button(
+            text="🚀 Начать игру",
+            callback_data=f"room:start:{room_id}",
+        )
+        builder.button(
             text="🔒 Закрыть комнату",
             callback_data=f"room:close:{room_id}",
         )
@@ -94,5 +98,44 @@ def room_list_keyboard(
 
     builder.button(text="🔄 Обновить", callback_data="room:list")
     builder.button(text="⬅️ В игровое меню", callback_data="menu:play")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+
+def location_categories_keyboard(categories: list[dict], room_id: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for category in categories:
+        if not category.get("is_active", True):
+            continue
+        category_id = str(category.get("category_id", ""))
+        title = str(category.get("title", "Категория"))[:50]
+        icon = str(category.get("icon", "📍"))
+        if category_id:
+            builder.button(
+                text=f"{icon} {title}",
+                callback_data=f"room:category:{room_id}:{category_id}",
+            )
+    builder.button(text="⬅️ К комнате", callback_data=f"room:refresh:{room_id}")
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def locations_keyboard(locations: list[dict], room_id: int, category_id: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for location in locations:
+        if not location.get("is_active", True):
+            continue
+        location_id = str(location.get("location_id", ""))
+        title = str(location.get("name", "Локация"))[:45]
+        if location_id:
+            builder.button(
+                text=f"📍 {title}",
+                callback_data=f"room:location:{room_id}:{location_id}",
+            )
+    builder.button(
+        text="⬅️ К категориям",
+        callback_data=f"room:start:{room_id}",
+    )
     builder.adjust(1)
     return builder.as_markup()
