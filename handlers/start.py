@@ -17,7 +17,7 @@ from pathlib import Path
 from services.ui_theme import panel
 
 router = Router(name="start")
-MAIN_MENU_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "images" / "main_cover.webp"
+MAIN_MENU_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "images" / "photo-pack" / "main_cover.jpg"
 logger = logging.getLogger(__name__)
 
 
