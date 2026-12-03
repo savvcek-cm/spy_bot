@@ -600,8 +600,8 @@ async def host_resume_discussion(callback: CallbackQuery) -> None:
         game = await _verify_game_host(callback, game_id)
         if game is None:
             return
-        if game["status"] not in {"started", "voting"}:
-            await _answer_error(callback, "Игра уже завершена.")
+        if game["status"] != "started" or game["phase"] != "guessing":
+            await _answer_error(callback, "Продолжить обсуждение можно после этапа угадывания.")
             return
         if not await game_db.set_game_phase(game_id, "questions", "started"):
             await _answer_error(callback, "Не удалось продолжить обсуждение.")
