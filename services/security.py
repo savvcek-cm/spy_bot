@@ -9,6 +9,7 @@ from typing import Any
 class SecurityError(Exception):
     """Ошибка проверки безопасности."""
 
+
 @dataclass(frozen=True)
 class ActionContext:
     user_id: int
