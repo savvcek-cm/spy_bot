@@ -9,6 +9,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 def admin_main_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     sections = [
+        ("👥 Игроки", "admin:players"),
         ("🎫 Поддержка", "admin:support"),
         ("📊 Статистика", "admin:statistics"),
         ("🛡 Персонал", "admin:staff"),
