@@ -505,11 +505,14 @@ async def start_room_game(callback: CallbackQuery) -> None:
             await callback.bot.send_message(
                 player["user_id"],
                 f"🎮 <b>Игра началась!</b>\n\n{role_text}",
+                reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=(role == "spy")),
                 parse_mode="HTML",
             )
         await callback.message.edit_text(
             "🚀 <b>Игра запущена!</b>\n\n"
-            f"Игроков: <b>{len(players)}</b>. Роли отправлены в личные сообщения.",
+            f"Игроков: <b>{len(players)}</b>. Роли отправлены в личные сообщения.\n\n"
+            "Управление раундами — кнопками ниже.",
+            reply_markup=game_host_controls_keyboard(game_id),
             parse_mode="HTML",
         )
         await callback.answer("Игра началась!")
