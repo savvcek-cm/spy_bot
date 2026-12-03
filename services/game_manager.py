@@ -174,7 +174,7 @@ class GameManager:
         voter_id: int,
         target_id: int | None,
         vote_type: str = "player",
-        round_number: int = 1,
+        round_number: int | None = None,
     ) -> dict[str, Any]:
         async with self._lock(game_id):
             game = await game_db.get_game(game_id)
@@ -182,6 +182,7 @@ class GameManager:
                 raise GameNotFoundError("Игра не найдена")
             if game["phase"] != "voting":
                 raise GameStateError("Сейчас голосование не проводится")
+            round_number = int(game["current_round"] or 1) if round_number is None else round_number
 
             role = await self.get_private_role(game_id, voter_id)
             if role is None or not role["is_alive"]:
@@ -235,13 +236,14 @@ class GameManager:
     async def resolve_voting(
         self,
         game_id: int,
-        round_number: int = 1,
+        round_number: int | None = None,
     ) -> dict[str, Any]:
         game = await game_db.get_game(game_id)
         if game is None:
             raise GameNotFoundError("Игра не найдена")
         if game["phase"] != "voting":
             raise GameStateError("Сейчас голосование не проводится")
+        round_number = int(game["current_round"] or 1) if round_number is None else round_number
 
         players = [
             dict(row)
@@ -265,6 +267,7 @@ class GameManager:
             await game_db.set_game_phase(
                 game_id, "questions", "started"
             )
+            await game_db.advance_game_round(game_id)
             return {
                 "result": "skipped",
                 "eliminated": [],
@@ -280,6 +283,7 @@ class GameManager:
             await game_db.set_game_phase(
                 game_id, "questions", "started"
             )
+            await game_db.advance_game_round(game_id)
             return {
                 "result": "tie",
                 "eliminated": [],
@@ -313,6 +317,7 @@ class GameManager:
             await game_db.set_game_phase(
                 game_id, "questions", "started"
             )
+            await game_db.advance_game_round(game_id)
 
         return {
             "result": "completed",
