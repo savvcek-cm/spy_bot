@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import tempfile
+from datetime import datetime, timedelta, timezone
 import unittest
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from services.game_logic import (
     get_spy_guess_result,
 )
 from services.game_manager import GameManager
+from services.game_timers import cancel_all_game_timers, restore_game_timers
 
 
 class GameLogicTests(unittest.TestCase):
@@ -182,6 +184,35 @@ class DatabaseAndGameplayTests(unittest.IsolatedAsyncioTestCase):
         await db.execute("DELETE FROM users WHERE user_id = ?", (user_id,))
         await db.commit()
         self.assertIsNone(await get_user(user_id))
+
+    async def test_persistent_game_timer_is_restored_after_restart(self) -> None:
+        game_id, _ = await self._create_game(3)
+        deadline = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        db = await get_connection()
+        await db.execute(
+            """
+            INSERT INTO game_timers (game_id, timer_type, deadline_at)
+            VALUES (?, 'discussion', ?)
+            """,
+            (game_id, deadline),
+        )
+        await db.commit()
+
+        restored = await restore_game_timers(None)
+        self.assertEqual(restored, 1)
+
+        from services import game_timers
+        self.assertIn(game_id, game_timers._tasks)
+
+        await cancel_all_game_timers()
+
+        async with db.execute(
+            "SELECT deadline_at FROM game_timers WHERE game_id = ?",
+            (game_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        self.assertIsNotNone(row)
+        self.assertEqual(row["deadline_at"], deadline)
 
     async def test_database_connections_are_isolated_per_task(self) -> None:
         parent_connection = await get_connection()
