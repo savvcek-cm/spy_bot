@@ -186,6 +186,21 @@ async def submit_payment_evidence(
         if payment["status"] not in {"pending", "awaiting_verification"}:
             raise PaymentError("Этот платёж нельзя изменить.")
 
+        async with db.execute(
+            """
+            SELECT id
+            FROM payment_verifications
+            WHERE payment_id = ?
+              AND verification_status = 'needs_review'
+            LIMIT 1
+            """,
+            (payment_id,),
+        ) as cursor:
+            existing_evidence = await cursor.fetchone()
+
+        if existing_evidence is not None:
+            raise PaymentError("Подтверждения по этой заявке уже отправлены.")
+
         await db.execute(
             """
             UPDATE payment_records
