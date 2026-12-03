@@ -196,6 +196,7 @@ async def confirm_room_creation(
             title=data["room_name"],
             max_players=data["max_players"],
             chat_id=callback.message.chat.id,
+            topic_id=getattr(callback.message, "message_thread_id", None),
         )
 
         await state.clear()
