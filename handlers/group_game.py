@@ -50,7 +50,14 @@ async def _show_room(
     players = await game_db.get_room_players(room_id)
     is_owner = room["owner_id"] == user_id
     is_member = any(player["user_id"] == user_id for player in players)
-    is_started = room["status"] == "playing"
+    room_status = room["status"]
+    is_started = room_status == "playing"
+    status_label = {
+        "waiting": "Ожидание игроков",
+        "playing": "Игра идёт",
+        "finished": "Завершена",
+        "closed": "Закрыта",
+    }.get(room_status, "Неизвестный статус")
     ready_count = sum(bool(player["is_ready"]) for player in players)
     threshold = max(
         int(room["min_players"]),
@@ -60,7 +67,7 @@ async def _show_room(
     lines = [
         f"🔑 Код комнаты: <code>{room['room_code']}</code>",
         f"👥 Игроки: <b>{len(players)}/{room['max_players']}</b>",
-        f"{'🟢' if is_started else '🟡'} Статус: <b>{'Игра идёт' if is_started else 'Ожидание игроков'}</b>",
+        f"{'🟢' if is_started else '🟡'} Статус: <b>{status_label}</b>",
         "",
         f"{progress_bar(ready_count, max(len(players), 1))} "
         f"<b>{ready_count}/{len(players)} готовы</b>",
@@ -99,7 +106,7 @@ async def _show_room(
         parse_mode="HTML",
     )
 
-    if not is_started:
+    if room_status == "waiting":
         start_lobby_animation(
             callback.bot,
             chat_id=callback.message.chat.id,
@@ -217,8 +224,7 @@ async def confirm_room_creation(
         await state.clear()
         await callback.message.edit_text(
             "✅ <b>Комната создана!</b>\n\n"
-            f"Название: <b>{room['title']}</b>\n"
-            f"Код: <code>{room['room_code']}</code>\n\n"
+            f"Название: <b>{room['title']}</b>\n"            f"Код: <code>{room['room_code']}</code>\n\n"
             "Приглашай друзей!",
             reply_markup=room_actions_keyboard(
                 room_id=room["id"],
@@ -437,8 +443,7 @@ async def begin_room_start(callback: CallbackQuery) -> None:
 
 @router.callback_query(F.data.startswith("room:category:"))
 async def choose_location_category(callback: CallbackQuery) -> None:
-    try:
-        _, _, room_id_raw, category_id = callback.data.split(":", 3)
+    try:        _, _, room_id_raw, category_id = callback.data.split(":", 3)
         room_id = int(room_id_raw)
         room = await game_db.get_room(room_id)
         if room is None or room["owner_id"] != callback.from_user.id or room["status"] != "waiting":
@@ -657,8 +662,7 @@ async def host_cancel_game(callback: CallbackQuery) -> None:
         await clear_game_timer(game_id)
         await get_game_manager().cancel(game_id)
         players = await game_db.get_game_players(game_id)
-        for player in players:
-            try:
+        for player in players:            try:
                 await callback.bot.send_message(player["user_id"], "🛑 Игра отменена организатором.")
             except Exception:
                 logger.warning("Не удалось уведомить игрока об отмене: %s", player["user_id"])
