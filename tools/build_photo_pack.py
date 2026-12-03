@@ -67,7 +67,7 @@ def plain(value: Any) -> str:
         return str(value.get("value", ""))
     return str(value or "")
 
-def commons_candidates(query: str) -> list[dict[str, Any]]:
+def commons_candidates(query: str, excluded: set[str] | None = None) -> list[dict[str, Any]]:
     words = query.split()
     variants = [
         query,
@@ -76,6 +76,7 @@ def commons_candidates(query: str) -> list[dict[str, Any]]:
         " ".join(words[-3:]),
         " ".join(words[:2]),
     ]
+    excluded = excluded or set()
     seen_titles: set[str] = set()
     results: list[dict[str, Any]] = []
     for search in dict.fromkeys(variants):
@@ -112,7 +113,7 @@ def commons_candidates(query: str) -> list[dict[str, Any]]:
             ):
                 continue
             url = info.get("url")
-            if url:
+            if url and url not in excluded:
                 results.append({
                     "title": title,
                     "url": url,
@@ -208,7 +209,7 @@ def main() -> None:
             }
             raw_image = (ROOT / "assets" / "images" / "main_cover.webp").read_bytes()
         else:
-            candidates = commons_candidates(query)
+            candidates = commons_candidates(query, used)
             selected = next((item for item in candidates if item["url"] not in used), None)
             if not selected:
                 raise RuntimeError(f"No unused commercially reusable Commons image found for {relative} ({query})")
