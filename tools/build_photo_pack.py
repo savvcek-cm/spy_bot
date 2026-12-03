@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import html
 import sys
 import time
 from pathlib import Path
@@ -14,9 +15,8 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "assets" / "images" / "photo-pack"
-API = "https://commons.wikimedia.org/w/api.php"
 BOT_HANDLE = "@spyfol_bot"
-HEADERS = {"User-Agent": "SpyBotPhotoPack/1.0 (Telegram game project; asset attribution in manifest)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SpyBotPhotoPack/1.0; +https://github.com/savvcek-cm/spy_bot)"}
 SIZE = (1280, 720)
 
 CATEGORIES = {
@@ -60,98 +60,87 @@ LOCATIONS = {
     "cruise_ship": ("Круизный лайнер", "cruise ship deck ocean view"),
     "construction_site": ("Стройка", "large construction site cranes building"),
 }
-ALLOWED = {"CC0", "CC BY", "CC BY-SA", "Public domain", "Public Domain", "CC-zero"}
 
 def plain(value: Any) -> str:
     if isinstance(value, dict):
         return str(value.get("value", ""))
     return str(value or "")
 
-def commons_candidates(query: str, excluded: set[str] | None = None) -> list[dict[str, Any]]:
-    words = query.split()
-    variants = [
-        query,
-        " ".join(words[:4]),
-        " ".join(words[:3]),
-        " ".join(words[-3:]),
-        " ".join(words[:2]),
+PHOTO_PAGES = {
+    "categories/public_places.jpg": "https://unsplash.com/photos/city-plaza-view-from-modern-building-mwtSaJo53u0",
+    "categories/food.jpg": "https://unsplash.com/photos/restaurant-dining-room-with-tables-and-chairs-4OcwZ7SwsJI",
+    "categories/transport.jpg": "https://unsplash.com/photos/a-train-station-with-a-train-on-the-platform-VfNNv87c-vA",
+    "categories/work.jpg": "https://unsplash.com/photos/a-construction-site-with-a-crane-and-a-building-under-construction-0fhmdWA7siI",
+    "categories/entertainment.jpg": "https://unsplash.com/photos/cinema-lobby-with-warm-lighting-wc5WvT9sOc0",
+    "categories/education.jpg": "https://unsplash.com/photos/empty-lecture-hall-with-chairs-and-projector-tGgGGYrbwTk",
+    "categories/health.jpg": "https://unsplash.com/photos/empty-hospital-corridor-with-benches-and-doors-Pk-KuizxQv8",
+    "categories/nature.jpg": "https://unsplash.com/photos/a-sandy-beach-next-to-a-forest-covered-hillside-ciqHKRUwIYo",
+    "categories/travel.jpg": "https://unsplash.com/photos/a-group-of-people-walking-around-a-terminal-p8UZhYoYKSY",
+    "categories/services.jpg": "https://unsplash.com/photos/fire-trucks-parked-in-a-station-garage-BhkTYawej9A",
+    "categories/military.jpg": "https://unsplash.com/photos/aerial-view-of-military-barracks-and-sports-field-TLlHZjgFOxA",
+    "categories/special.jpg": "https://unsplash.com/photos/a-view-of-the-inside-of-a-space-station-2jltCHzJqEo",
+    "locations/airport.jpg": "https://unsplash.com/photos/modern-airport-terminal-interior-with-signage-41hSF3FjUOc",
+    "locations/train_station.jpg": "https://unsplash.com/photos/train-station-interior-with-tracks-platforms-and-a-blue-train-XVl0RrGWwgI",
+    "locations/subway.jpg": "https://unsplash.com/photos/a-train-station-with-a-person-standing-on-the-platform-IChQVwrY2cg",
+    "locations/school.jpg": "https://unsplash.com/photos/a-person-stands-in-a-long-empty-hallway-w7ZNYP5btHE",
+    "locations/university.jpg": "https://unsplash.com/photos/construction-site-with-crane-and-building-structures-19qZndwJMME",
+    "locations/hospital.jpg": "https://unsplash.com/photos/well-lit-hospital-hallway-with-doors-at-the-end-of-the-corridor-jhSkpyCwJI0",
+    "locations/police_station.jpg": "https://unsplash.com/photos/people-standing-outside-a-police-station-building-3rx2-APuDeQ",
+    "locations/fire_station.jpg": "https://unsplash.com/photos/fire-trucks-are-parked-in-a-fire-station-1mDxMPysV_w",
+    "locations/restaurant.jpg": "https://unsplash.com/photos/restaurant-dining-room-with-large-windows-overlooking-city-LbGN0D-5mog",
+    "locations/cafe.jpg": "https://unsplash.com/photos/interior-space-seen-through-glass-with-reflections-and-spherical-lights-MA9HYFBBhik",
+    "locations/hotel.jpg": "https://unsplash.com/photos/a-restaurant-with-tables-and-chairs-7hUS_IyOjFQ",
+    "locations/beach.jpg": "https://unsplash.com/photos/rocky-coastline-meets-lush-green-forest-and-blue-ocean-pwdKhMRzkCw",
+    "locations/zoo.jpg": "https://unsplash.com/photos/a-giraffe-stands-in-a-zoo-enclosure-089Y_IYBDCk",
+    "locations/cinema.jpg": "https://unsplash.com/photos/empty-red-velvet-seats-in-a-classic-cinema-hall-4AdsJ1b2rXQ",
+    "locations/museum.jpg": "https://unsplash.com/photos/view-through-glass-floor-to-museum-exhibits-below-T4WVCv9Z8qc",
+    "locations/bank.jpg": "https://unsplash.com/photos/modern-bank-entrance-with-glass-doors-and-signage-2SRIOBZLuvc",
+    "locations/shopping_mall.jpg": "https://unsplash.com/photos/interior-of-a-modern-shopping-mall-with-escalators-and-shops-brqQcWhP7UI",
+    "locations/gym.jpg": "https://unsplash.com/photos/gym-interior-with-exercise-machines-MLVnEb4OtZo",
+    "locations/space_station.jpg": "https://unsplash.com/photos/a-view-of-a-space-station-from-inside-a-space-station-OGXTwJHDkhg",
+    "locations/military_base.jpg": "https://unsplash.com/photos/military-aircraft-and-a-drone-hang-in-display-2O9vin7JwMY",
+    "locations/submarine.jpg": "https://unsplash.com/photos/interior-view-of-a-submarines-narrow-corridor-KqEYeN-AtSU",
+    "locations/circus.jpg": "https://unsplash.com/photos/a-large-circus-tent-with-lights-around-it-4GiRohKfs3w",
+    "locations/prison.jpg": "https://unsplash.com/photos/a-dark-hallway-in-a-prison-with-cells-z_9dDo19gd4",
+    "locations/cruise_ship.jpg": "https://unsplash.com/photos/person-swimming-in-ocean-with-cruise-ship-in-distance-_mHYhhkbPXA",
+    "locations/construction_site.jpg": "https://unsplash.com/photos/a-construction-site-with-cranes-and-a-building-under-construction-jmWFNK7ZvbY",
+}
+
+def fetch_unsplash_photo(page_url: str) -> tuple[bytes, str]:
+    response = requests.get(page_url, headers=HEADERS, timeout=60)
+    response.raise_for_status()
+    page = response.text
+    patterns = [
+        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)',
+        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
+        r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)',
     ]
-    excluded = excluded or set()
-    seen_titles: set[str] = set()
-    results: list[dict[str, Any]] = []
-    for search in dict.fromkeys(variants):
-        params = {
-            "action": "query", "format": "json", "generator": "search",
-            "gsrsearch": search, "gsrnamespace": 6,
-            "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|mime|extmetadata", "iiurlwidth": 1800,
-        }
-        response = requests.get(API, params=params, headers=HEADERS, timeout=45)
-        response.raise_for_status()
-        pages = response.json().get("query", {}).get("pages", {})
-        for page in pages.values():
-            title = page.get("title", "")
-            if title in seen_titles:
-                continue
-            seen_titles.add(title)
-            infos = page.get("imageinfo") or []
-            if not infos:
-                continue
-            info = infos[0]
-            if not str(info.get("mime", "")).startswith("image/"):
-                continue
-            meta = info.get("extmetadata", {})
-            license_name = plain(meta.get("LicenseShortName"))
-            normalized = license_name.lower().replace("-", " ").strip()
-            # Do not use non-commercial or no-derivatives licenses.
-            if "nc" in normalized.split() or "nd" in normalized.split():
-                continue
-            if not (
-                normalized.startswith("cc0")
-                or normalized.startswith("cc zero")
-                or normalized.startswith("cc by")
-                or "public domain" in normalized
-            ):
-                continue
-            url = info.get("url")
-            if url and url not in excluded:
-                results.append({
-                    "title": title,
-                    "url": url,
-                    "download_url": info.get("thumburl") or url,
-                    "description_url": info.get("descriptionurl", ""),
-                    "license": license_name,
-                    "license_url": plain(meta.get("LicenseUrl")),
-                    "artist": plain(meta.get("Artist")),
-                    "credit": plain(meta.get("Credit")),
-                })
-        if results:
+    image_url = None
+    for pattern in patterns:
+        match = re.search(pattern, page, re.IGNORECASE)
+        if match:
+            image_url = html.unescape(match.group(1)).replace("\\u0026", "&")
             break
-        time.sleep(0.2)
-    return results
+    if not image_url or "images.unsplash.com/" not in image_url:
+        raise RuntimeError(f"Could not resolve Unsplash image URL from {page_url}")
+    return download_image(image_url), image_url
 
 def download_image(url: str) -> bytes:
-    # Route Commons through a public image proxy first; GitHub runner IPs can
-    # receive Wikimedia upload-host 429 responses during bulk photo builds.
-    from urllib.parse import quote, urlsplit, urlunsplit
-    parts = urlsplit(url)
-    clean_url = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
-    proxy_url = "https://images.weserv.nl/?url=" + quote(clean_url, safe="") + "&w=1800&output=jpg"
     last_error: Exception | None = None
-    for candidate in (proxy_url, clean_url):
-        for attempt in range(4):
-            try:
-                response = requests.get(candidate, headers=HEADERS, timeout=90)
-                if response.status_code == 429 or response.status_code >= 500:
-                    time.sleep(min(2 ** attempt, 12))
-                    continue
-                response.raise_for_status()
-                return response.content
-            except requests.RequestException as exc:
-                last_error = exc
-                time.sleep(min(2 ** attempt, 12))
+    for attempt in range(5):
+        try:
+            response = requests.get(url, headers=HEADERS, timeout=90)
+            if response.status_code == 429 or response.status_code >= 500:
+                time.sleep(min(2 ** attempt, 16))
+                continue
+            response.raise_for_status()
+            return response.content
+        except requests.RequestException as exc:
+            last_error = exc
+            time.sleep(min(2 ** attempt, 16))
     if last_error:
         raise last_error
-    raise RuntimeError("Unable to download Wikimedia image through proxy or source")
+    raise RuntimeError("Unable to download Unsplash image")
 
 def load_font(size: int) -> ImageFont.ImageFont:
     candidates = [
@@ -212,12 +201,18 @@ def main() -> None:
             }
             raw_image = (ROOT / "assets" / "images" / "main_cover.webp").read_bytes()
         else:
-            candidates = commons_candidates(query, used)
-            selected = next((item for item in candidates if item["url"] not in used), None)
-            if not selected:
-                raise RuntimeError(f"No unused commercially reusable Commons image found for {relative} ({query})")
-            raw_image = download_image(selected.get("download_url") or selected["url"])
-            used.add(selected["url"])
+            source_page = PHOTO_PAGES.get(relative)
+            if not source_page:
+                raise RuntimeError(f"No Unsplash source page configured for {relative}")
+            raw_image, image_url = fetch_unsplash_photo(source_page)
+            selected = {
+                "title": title,
+                "description_url": source_page,
+                "license": "Unsplash License",
+                "license_url": "https://unsplash.com/license",
+                "artist": "",
+                "credit": "Photographer credit is available on the source page",
+            }
         if len(raw_image) < 2_000:
             raise RuntimeError(f"Image unexpectedly small for {relative}")
         processed = process_image(raw_image, title)
@@ -226,6 +221,7 @@ def main() -> None:
             "title": title,
             "source_title": selected["title"],
             "source_url": selected["description_url"],
+            "image_url": image_url if relative != "main_cover.jpg" else "",
             "license": selected["license"],
             "license_url": selected["license_url"],
             "artist": selected["artist"],
