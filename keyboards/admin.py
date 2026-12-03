@@ -11,6 +11,7 @@ def admin_main_keyboard() -> InlineKeyboardMarkup:
     sections = [
         ("🎫 Поддержка", "admin:support"),
         ("📊 Статистика", "admin:statistics"),
+        ("🛡 Персонал", "admin:staff"),
         ("💳 Платежи", "admin:payments"),
         ("🎟 Промокоды", "admin:promocodes"),
         ("🐞 Баг-репорты", "adminbugs:list"),
