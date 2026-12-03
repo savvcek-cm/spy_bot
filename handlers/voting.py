@@ -1,213 +1,151 @@
-"""
-Система голосования в Spy Bot.
-"""
+"""Согласованная с клавиатурами система голосования Spy Bot."""
+from __future__ import annotations
 
 import logging
 
 from aiogram import F, Router
 from aiogram.types import CallbackQuery
 
-from keyboards.private_game import (
-    players_keyboard,
-    vote_confirmation_keyboard,
-)
-from services.game_manager import (
-    GameManagerError,
-    get_game_manager,
-)
+from keyboards.private_game import players_keyboard, vote_confirmation_keyboard
+from services.game_manager import GameManagerError, get_game_manager
 
 router = Router(name="voting")
 logger = logging.getLogger(__name__)
 
 
-@router.callback_query(F.data == "game:vote")
-async def begin_voting(callback: CallbackQuery):
-    """Показывает список игроков для голосования."""
-
-    try:
-        manager = get_game_manager()
-
-        game_state = await manager.get_game_state_for_player(
-            callback.from_user.id
-        )
-
-        if not game_state:
-            await callback.answer(
-                "Активная игра не найдена.",
-                show_alert=True,
-            )
-            return
-
-        players = game_state.get("players", [])
-
-        available_players = [
-            player
-            for player in players
-            if player.get("user_id") != callback.from_user.id
-            and player.get("is_alive", True)
-        ]
-
-        if not available_players:
-            await callback.answer(
-                "Нет доступных игроков для голосования.",
-                show_alert=True,
-            )
-            return
-
-        await callback.message.edit_text(
-            "🗳 <b>Голосование</b>\n\n"
-            "Выбери игрока, которого считаешь шпионом:",
-            reply_markup=players_keyboard(
-                available_players,
-                callback_prefix="vote:target",
-            ),
-            parse_mode="HTML",
-        )
-
-        await callback.answer()
-
-    except Exception:
-        logger.exception(
-            "Ошибка открытия голосования: user_id=%s",
-            callback.from_user.id,
-        )
-        await callback.answer(
-            "Не удалось открыть голосование.",
-            show_alert=True,
-        )
-
-
-@router.callback_query(F.data.startswith("vote:target:"))
-async def select_vote_target(callback: CallbackQuery):
-    """Подтверждает выбор цели голосования."""
-
-    try:
-        target_id = int(callback.data.split(":")[-1])
-
-        if target_id == callback.from_user.id:
-            await callback.answer(
-                "Нельзя голосовать против себя.",
-                show_alert=True,
-            )
-            return
-
-        await callback.message.edit_text(
-            "🗳 <b>Подтверждение голоса</b>\n\n"
-            "Ты уверен, что хочешь проголосовать против этого игрока?",
-            reply_markup=vote_confirmation_keyboard(target_id),
-            parse_mode="HTML",
-        )
-
-        await callback.answer()
-
-    except (ValueError, IndexError):
-        await callback.answer(
-            "Некорректный выбор игрока.",
-            show_alert=True,
-        )
-
-    except Exception:
-        logger.exception("Ошибка выбора цели голосования")
-        await callback.answer(
-            "Не удалось выбрать игрока.",
-            show_alert=True,
-        )
-
-
-@router.callback_query(F.data.startswith("vote:confirm:"))
-async def confirm_vote(callback: CallbackQuery):
-    """Отправляет голос и проверяет результат."""
-
-    try:
-        target_id = int(callback.data.split(":")[-1])
-        manager = get_game_manager()
-
-        result = await manager.submit_vote(
-            voter_id=callback.from_user.id,
-            target_id=target_id,
-        )
-
-        if result.get("resolved"):
-            await callback.message.edit_text(
-                "🗳 <b>Голосование завершено.</b>\n\n"
-                "Результат будет объявлен всем игрокам.",
-                parse_mode="HTML",
-            )
-        else:
-            await callback.message.edit_text(
-                "✅ Твой голос принят.\n\n"
-                "Ожидаем остальных игроков.",
-                parse_mode="HTML",
-            )
-
-        await callback.answer("Голос принят.")
-
-    except (ValueError, IndexError):
-        await callback.answer(
-            "Некорректные данные голосования.",
-            show_alert=True,
-        )
-
-    except GameManagerError as error:
-        await callback.answer(str(error), show_alert=True)
-
-    except Exception:
-        logger.exception(
-            "Ошибка отправки голоса: user_id=%s",
-            callback.from_user.id,
-        )
-        await callback.answer(
-            "Не удалось отправить голос.",
-            show_alert=True,
-        )
-
-
-@router.callback_query(F.data == "vote:skip")
-async def skip_vote(callback: CallbackQuery):
-    """Голосует за пропуск голосования."""
-
-    try:
-        manager = get_game_manager()
-
-        result = await manager.submit_vote(
-            voter_id=callback.from_user.id,
-            target_id=None,
-            vote_type="skip",
-        )
-
-        if result.get("resolved"):
-            text = (
-                "⏭ <b>Голосование завершено.</b>\n\n"
-                "Результат пропуска будет объявлен."
-            )
-        else:
-            text = (
-                "✅ Твой голос за пропуск принят.\n\n"
-                "Ожидаем остальных игроков."
-            )
-
-        await callback.message.edit_text(
-            text,
-            parse_mode="HTML",
-        )
-        await callback.answer("Голос принят.")
-
-    except GameManagerError as error:
-        await callback.answer(str(error), show_alert=True)
-
-    except Exception:
-        logger.exception("Ошибка голосования за пропуск")
-        await callback.answer(
-            "Не удалось отправить голос.",
-            show_alert=True,
-        )
-
-
-@router.callback_query(F.data == "vote:cancel")
-async def cancel_vote(callback: CallbackQuery):
-    """Отменяет выбор цели."""
-
+async def _show_targets(callback: CallbackQuery, game_id: int) -> None:
+    manager = get_game_manager()
+    state = await manager.get_game_state_for_player(callback.from_user.id)
+    if not state or state["game_id"] != game_id:
+        await callback.answer("Эта игра тебе недоступна.", show_alert=True)
+        return
+    if not state.get("is_alive"):
+        await callback.answer("Выбывшие игроки не голосуют.", show_alert=True)
+        return
+    players = [
+        player for player in state.get("players", [])
+        if player.get("is_alive", True)
+        and player.get("user_id") != callback.from_user.id
+    ]
+    if not players:
+        await callback.answer("Нет доступных целей для голосования.", show_alert=True)
+        return
     await callback.message.edit_text(
-        "Голосование не отправлено."
+        "🗳 <b>Голосование</b>\n\nВыбери игрока, которого считаешь шпионом:",
+        reply_markup=players_keyboard(
+            game_id,
+            players,
+            action="vote",
+            excluded_user_id=callback.from_user.id,
+        ),
+        parse_mode="HTML",
     )
     await callback.answer()
+
+
+@router.callback_query(F.data.regexp(r"^game:vote:\d+$"))
+async def begin_voting(callback: CallbackQuery) -> None:
+    try:
+        game_id = int(callback.data.rsplit(":", 1)[1])
+        await _show_targets(callback, game_id)
+    except Exception:
+        logger.exception("Не удалось открыть голосование")
+        await callback.answer("Не удалось открыть голосование.", show_alert=True)
+
+
+@router.callback_query(F.data.regexp(r"^game:vote:\d+:\d+$"))
+async def select_vote_target(callback: CallbackQuery) -> None:
+    try:
+        _, _, game_id_raw, target_raw = callback.data.split(":")
+        game_id, target_id = int(game_id_raw), int(target_raw)
+        if target_id == callback.from_user.id:
+            await callback.answer("Нельзя голосовать против себя.", show_alert=True)
+            return
+        state = await get_game_manager().get_game_state_for_player(callback.from_user.id)
+        if not state or state["game_id"] != game_id:
+            await callback.answer("Игра не найдена.", show_alert=True)
+            return
+        eligible = {
+            int(p["user_id"]) for p in state.get("players", [])
+            if p.get("is_alive", True)
+        }
+        if target_id not in eligible:
+            await callback.answer("Этот игрок больше не участвует.", show_alert=True)
+            return
+        await callback.message.edit_text(
+            "🗳 <b>Подтверждение голоса</b>\n\nПодтвердить выбор?",
+            reply_markup=vote_confirmation_keyboard(game_id, target_id),
+            parse_mode="HTML",
+        )
+        await callback.answer()
+    except Exception:
+        logger.exception("Ошибка выбора цели голосования")
+        await callback.answer("Некорректный выбор.", show_alert=True)
+
+
+async def _submit(callback: CallbackQuery, game_id: int, target_id: int | None, vote_type: str) -> None:
+    try:
+        manager = get_game_manager()
+        state = await manager.get_game_state_for_player(callback.from_user.id)
+        if not state or state["game_id"] != game_id:
+            await callback.answer("Активная игра не найдена.", show_alert=True)
+            return
+        result = await manager.submit_vote(
+            game_id=game_id,
+            voter_id=callback.from_user.id,
+            target_id=target_id,
+            vote_type=vote_type,
+        )
+        if result.get("resolved"):
+            resolved = result.get("result") or {}
+            status = resolved.get("result", "completed")
+            if status == "skipped":
+                message = "⏭ Голосование завершено: игроки решили пропустить."
+            elif status == "tie":
+                message = "🤝 Ничья. Никто не выбыл."
+            else:
+                message = "🗳 Голосование завершено."
+                eliminated = resolved.get("eliminated", [])
+                if eliminated:
+                    message += "\nВыбывший игрок: " + ", ".join(map(str, eliminated))
+                winner = resolved.get("winner")
+                if winner:
+                    message += "\n🏆 Победили " + ("шпионы" if winner == "spies" else "мирные жители") + "!"
+            await callback.message.edit_text(message)
+        else:
+            await callback.message.edit_text(
+                "✅ Твой голос принят.\n\nОжидаем остальных игроков."
+            )
+        await callback.answer("Голос принят.")
+    except GameManagerError as error:
+        await callback.answer(str(error), show_alert=True)
+    except Exception:
+        logger.exception("Ошибка отправки голоса")
+        await callback.answer("Не удалось отправить голос.", show_alert=True)
+
+
+@router.callback_query(F.data.regexp(r"^game:vote_confirm:\d+:\d+$"))
+async def confirm_vote(callback: CallbackQuery) -> None:
+    try:
+        _, _, game_id_raw, target_raw = callback.data.split(":")
+        await _submit(callback, int(game_id_raw), int(target_raw), "player")
+    except ValueError:
+        await callback.answer("Некорректные данные.", show_alert=True)
+
+
+@router.callback_query(F.data.regexp(r"^game:vote_confirm:\d+:skip$"))
+async def confirm_skip(callback: CallbackQuery) -> None:
+    try:
+        game_id = int(callback.data.split(":")[2])
+        await _submit(callback, game_id, None, "skip")
+    except ValueError:
+        await callback.answer("Некорректные данные.", show_alert=True)
+
+
+@router.callback_query(F.data.regexp(r"^game:skip:\d+$"))
+async def skip_vote(callback: CallbackQuery) -> None:
+    try:
+        game_id = int(callback.data.rsplit(":", 1)[1])
+        await _submit(callback, game_id, None, "skip")
+    except ValueError:
+        await callback.answer("Некорректные данные.", show_alert=True)
