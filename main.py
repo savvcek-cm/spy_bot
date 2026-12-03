@@ -16,6 +16,7 @@ from services.data_loader import load_all_game_data
 from services.logging_service import setup_logging
 from services.cards import initialize_cards
 from services.game_timers import restore_game_timers
+from services.room_cleanup import run_room_cleanup
 
 
 def configure_runtime_logging() -> None:
@@ -53,6 +54,7 @@ async def main() -> None:
     )
 
     database_initialized = False
+    room_cleanup_task: asyncio.Task | None = None
 
     try:
         # Validate the actual Telegram credential before initializing the app.
@@ -111,6 +113,11 @@ async def main() -> None:
         logger.info("Shop cards initialized: %s", inserted_cards)
         restored_timers = await restore_game_timers(bot)
         logger.info("Restored game timers: %s", restored_timers)
+        room_cleanup_task = asyncio.create_task(
+            run_room_cleanup(bot),
+            name="spy-room-idle-cleanup",
+        )
+        logger.info("Started 15-minute idle room cleanup")
         logger.info("Database and game data initialized successfully")
 
         logger.info(
@@ -130,6 +137,13 @@ async def main() -> None:
         raise
 
     finally:
+        if room_cleanup_task is not None:
+            room_cleanup_task.cancel()
+            try:
+                await room_cleanup_task
+            except asyncio.CancelledError:
+                pass
+
         await bot.session.close()
 
         if database_initialized:
