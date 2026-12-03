@@ -19,6 +19,7 @@ class GameManagerError(Exception):
 class GameNotFoundError(GameManagerError):
     pass
 
+
 class GameStateError(GameManagerError):
     pass
 
