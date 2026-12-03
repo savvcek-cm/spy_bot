@@ -5,10 +5,10 @@
 import logging
 from pathlib import Path
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandStart
-from aiogram.types import FSInputFile, Message
+from aiogram.types import CallbackQuery, FSInputFile, Message
 
 from database.users import register_user
 from keyboards.group_game import play_menu_keyboard
@@ -112,3 +112,34 @@ async def help_handler(message: Message) -> None:
         reply_markup=main_menu_keyboard(user_id),
         parse_mode="HTML",
     )
+
+
+
+@router.callback_query(F.data == "menu:home")
+async def return_to_main_menu(callback: CallbackQuery) -> None:
+    """Возвращает пользователя в главное меню, сохраняя исходное сообщение."""
+    user = callback.from_user
+    caption = panel(
+        "Главное меню",
+        "<b>Выбери действие:</b>\\n\\n"
+        "🎮 Создавай комнаты и играй с друзьями в групповом чате.",
+    )
+    keyboard = main_menu_keyboard(user.id)
+
+    try:
+        if callback.message.photo:
+            await callback.message.edit_caption(
+                caption=caption,
+                reply_markup=keyboard,
+                parse_mode="HTML",
+            )
+        else:
+            await callback.message.edit_text(
+                text=caption,
+                reply_markup=keyboard,
+                parse_mode="HTML",
+            )
+        await callback.answer()
+    except Exception:
+        logger.exception("Не удалось вернуться в главное меню")
+        await callback.answer("Не удалось открыть главное меню.", show_alert=True)
