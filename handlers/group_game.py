@@ -589,6 +589,37 @@ async def host_enable_spy_guess(callback: CallbackQuery) -> None:
         await _answer_error(callback, "Не удалось перейти к угадыванию.")
 
 
+
+@router.callback_query(F.data.startswith("game:host:resume:"))
+async def host_resume_discussion(callback: CallbackQuery) -> None:
+    try:
+        game_id = int(callback.data.rsplit(":", 1)[1])
+        game = await _verify_game_host(callback, game_id)
+        if game is None:
+            return
+        if game["status"] not in {"started", "voting"}:
+            await _answer_error(callback, "Игра уже завершена.")
+            return
+        if not await game_db.set_game_phase(game_id, "questions", "started"):
+            await _answer_error(callback, "Не удалось продолжить обсуждение.")
+            return
+        players = await game_db.get_game_players(game_id)
+        for player in players:
+            if player["is_alive"]:
+                try:
+                    await callback.bot.send_message(
+                        player["user_id"],
+                        "💬 <b>Обсуждение продолжается.</b> Ждите следующего голосования.",
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    logger.warning("Не удалось уведомить игрока %s", player["user_id"])
+        await callback.answer("Обсуждение продолжается.")
+    except Exception:
+        logger.exception("Ошибка возврата к обсуждению")
+        await _answer_error(callback, "Не удалось продолжить игру.")
+
+
 @router.callback_query(F.data.startswith("game:host:cancel:"))
 async def host_cancel_game(callback: CallbackQuery) -> None:
     try:
