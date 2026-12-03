@@ -236,6 +236,17 @@ async def _handle_timeout(bot: Bot, game_id: int, timer_type: str) -> None:
         await schedule_game_timer(bot, game_id, "discussion", DEFAULT_ROUND_TIME)
 
 
+async def cancel_all_game_timers() -> None:
+    """Cancel every in-memory timer during graceful application shutdown."""
+    tasks = list(_tasks.values())
+    _tasks.clear()
+    for task in tasks:
+        if not task.done():
+            task.cancel()
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
 async def restore_game_timers(bot: Bot) -> int:
     db = await get_connection()
     async with db.execute(
