@@ -21,6 +21,8 @@ from services.player_manager import player_manager
 from services.data_loader import load_categories, load_locations
 from services.game_manager import get_game_manager, GameManagerError
 from services.game_timers import schedule_game_timer, clear_game_timer
+from services.lobby_animation import start_lobby_animation
+from services.ui_theme import panel, player_name, progress_bar
 from config import DEFAULT_ROUND_TIME, DEFAULT_VOTING_TIME
 from keyboards.private_game import game_main_keyboard
 from states.game_states import CreateRoomStates, JoinRoomStates
@@ -46,19 +48,24 @@ async def _show_room(
 
     user_id = callback.from_user.id
     players = await game_db.get_room_players(room_id)
-
     is_owner = room["owner_id"] == user_id
     is_member = any(player["user_id"] == user_id for player in players)
     is_started = room["status"] == "playing"
+    ready_count = sum(bool(player["is_ready"]) for player in players)
+    threshold = max(
+        int(room["min_players"]),
+        (len(players) * 70 + 99) // 100,
+    )
 
     lines = [
-        f"🏠 <b>{room['title'] or 'Комната без названия'}</b>",
+        f"🔑 Код комнаты: <code>{room['room_code']}</code>",
+        f"👥 Игроки: <b>{len(players)}/{room['max_players']}</b>",
+        f"{'🟢' if is_started else '🟡'} Статус: <b>{'Игра идёт' if is_started else 'Ожидание игроков'}</b>",
         "",
-        f"Код: <code>{room['room_code']}</code>",
-        f"Игроки: <b>{len(players)}/{room['max_players']}</b>",
-        f"Статус: <b>{'Игра идёт' if is_started else 'Ожидание игроков'}</b>",
+        f"{progress_bar(ready_count, max(len(players), 1))} "
+        f"<b>{ready_count}/{len(players)} готовы</b>",
         "",
-        "<b>Участники:</b>",
+        "<b>Участники операции:</b>",
     ]
 
     for player in players:
@@ -68,21 +75,21 @@ async def _show_room(
             or player["username"]
             or f"Игрок {player['user_id']}"
         )
-        ready = "✅" if player["is_ready"] else "⏳"
-        owner_mark = " 👑" if player["user_id"] == room["owner_id"] else ""
-        lines.append(f"{ready} {nickname}{owner_mark}")
+        ready = "🟢" if player["is_ready"] else "◌"
+        owner_mark = "  ♛" if player["user_id"] == room["owner_id"] else ""
+        lines.append(f"{ready} {player_name(str(nickname))}{owner_mark}")
 
     if is_owner and not is_started:
-        ready_count = sum(bool(player["is_ready"]) for player in players)
-        threshold = max(int(room["min_players"]), (len(players) * 70 + 99) // 100)
-        lines.extend(["", "Ты организатор этой комнаты.",
-            f"Готовы: <b>{ready_count}/{len(players)}</b> · для старта нужно: <b>{threshold}</b> (70%)."])
-
-    if not is_member:
+        lines.extend([
+            "",
+            "Ты — организатор операции.",
+            f"Для запуска необходимо: <b>{threshold}</b> готовых игроков.",
+        ])
+    elif not is_member:
         lines.extend(["", "Ты пока не участник комнаты."])
 
     await callback.message.edit_text(
-        "\n".join(lines),
+        panel(str(room["title"] or "Комната без названия"), "\n".join(lines)),
         reply_markup=room_actions_keyboard(
             room_id=room_id,
             is_owner=is_owner,
@@ -92,6 +99,14 @@ async def _show_room(
         parse_mode="HTML",
     )
 
+    if not is_started:
+        start_lobby_animation(
+            callback.bot,
+            chat_id=callback.message.chat.id,
+            message_id=callback.message.message_id,
+            room_id=room_id,
+            viewer_id=user_id,
+        )
 
 @router.callback_query(F.data == "menu:play")
 async def open_play_menu(callback: CallbackQuery) -> None:
@@ -217,8 +232,7 @@ async def confirm_room_creation(
         logger.exception("Ошибка создания комнаты: user_id=%s", user_id)
         await _answer_error(callback, "Не удалось создать комнату.")
 
-    finally:
-        await callback.answer()
+    finally:        await callback.answer()
 
 
 @router.callback_query(F.data == "room:cancel_create")
@@ -437,8 +451,7 @@ async def choose_location_category(callback: CallbackQuery) -> None:
             await _answer_error(callback, "В этой категории пока нет локаций.")
             return
         cat_data = load_categories()
-        categories = cat_data.get("categories", []) if isinstance(cat_data, dict) else cat_data
-        category = next((item for item in categories if item.get("category_id") == category_id), None)
+        categories = cat_data.get("categories", []) if isinstance(cat_data, dict) else cat_data        category = next((item for item in categories if item.get("category_id") == category_id), None)
         title = category.get("title", "Локации") if category else "Локации"
         await callback.message.edit_text(
             f"📍 <b>{title}</b>\n\nВыбери место:",
@@ -657,8 +670,7 @@ async def host_cancel_game(callback: CallbackQuery) -> None:
 
 
 @router.callback_query(F.data.startswith("room:refresh:"))
-async def refresh_room(callback: CallbackQuery) -> None:
-    try:
+async def refresh_room(callback: CallbackQuery) -> None:    try:
         room_id = int(callback.data.rsplit(":", 1)[1])
         await _show_room(callback, room_id)
         await callback.answer("Обновлено.")
