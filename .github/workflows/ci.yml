@@ -73,6 +73,10 @@ jobs:
                   importlib.import_module(item.name)
                   print(f"OK {item.name}")
           import main
+          import keyboards
+          for name in keyboards.__all__:
+              getattr(keyboards, name)
+              print(f"OK keyboard export {name}")
           from handlers import get_routers
           routers = get_routers()
           assert routers, "No handlers registered"
