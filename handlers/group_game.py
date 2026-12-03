@@ -20,6 +20,8 @@ from keyboards.group_game import (
 from services.player_manager import player_manager
 from services.data_loader import load_categories, load_locations
 from services.game_manager import get_game_manager, GameManagerError
+from services.game_timers import schedule_game_timer, clear_game_timer
+from config import DEFAULT_ROUND_TIME, DEFAULT_VOTING_TIME
 from keyboards.private_game import game_main_keyboard
 from states.game_states import CreateRoomStates, JoinRoomStates
 from utils.validators import validate_player_count, validate_room_name
@@ -519,6 +521,7 @@ async def start_room_game(callback: CallbackQuery) -> None:
             reply_markup=game_host_controls_keyboard(game_id),
             parse_mode="HTML",
         )
+        await schedule_game_timer(callback.bot, game_id, "discussion", DEFAULT_ROUND_TIME)
         await callback.answer("Игра началась!")
     except (ValueError, GameManagerError) as error:
         logger.warning("Не удалось запустить игру: %s", error)
@@ -549,6 +552,7 @@ async def host_start_voting(callback: CallbackQuery) -> None:
         if game is None:
             return
         manager = get_game_manager()
+        await clear_game_timer(game_id)
         if not await manager.start_voting(game_id):
             await _answer_error(callback, "Сейчас нельзя начать голосование.")
             return
@@ -561,6 +565,7 @@ async def host_start_voting(callback: CallbackQuery) -> None:
                     reply_markup=game_main_keyboard(game_id, can_vote=True, can_guess=False),
                     parse_mode="HTML",
                 )
+        await schedule_game_timer(callback.bot, game_id, "voting", DEFAULT_VOTING_TIME)
         await callback.answer("Голосование открыто.")
     except Exception:
         logger.exception("Ошибка запуска голосования")
@@ -575,6 +580,7 @@ async def host_enable_spy_guess(callback: CallbackQuery) -> None:
         if game is None:
             return
         manager = get_game_manager()
+        await clear_game_timer(game_id)
         if not await manager.start_spy_guessing(game_id):
             await _answer_error(callback, "Сейчас нельзя перейти к угадыванию.")
             return
@@ -587,6 +593,7 @@ async def host_enable_spy_guess(callback: CallbackQuery) -> None:
                     reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=True),
                     parse_mode="HTML",
                 )
+        await schedule_game_timer(callback.bot, game_id, "guessing", DEFAULT_VOTING_TIME)
         await callback.answer("Шпиону отправлено приглашение.")
     except Exception:
         logger.exception("Ошибка перехода к угадыванию")
@@ -604,6 +611,7 @@ async def host_resume_discussion(callback: CallbackQuery) -> None:
         if game["status"] != "started" or game["phase"] != "guessing":
             await _answer_error(callback, "Продолжить обсуждение можно после этапа угадывания.")
             return
+        await clear_game_timer(game_id)
         if not await game_db.set_game_phase(game_id, "questions", "started"):
             await _answer_error(callback, "Не удалось продолжить обсуждение.")
             return
@@ -618,6 +626,7 @@ async def host_resume_discussion(callback: CallbackQuery) -> None:
                     )
                 except Exception:
                     logger.warning("Не удалось уведомить игрока %s", player["user_id"])
+        await schedule_game_timer(callback.bot, game_id, "discussion", DEFAULT_ROUND_TIME)
         await callback.answer("Обсуждение продолжается.")
     except Exception:
         logger.exception("Ошибка возврата к обсуждению")
@@ -631,6 +640,7 @@ async def host_cancel_game(callback: CallbackQuery) -> None:
         game = await _verify_game_host(callback, game_id)
         if game is None:
             return
+        await clear_game_timer(game_id)
         await get_game_manager().cancel(game_id)
         players = await game_db.get_game_players(game_id)
         for player in players:
