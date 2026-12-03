@@ -130,25 +130,28 @@ def commons_candidates(query: str, excluded: set[str] | None = None) -> list[dic
     return results
 
 def download_image(url: str) -> bytes:
-    # Wikimedia may rate-limit burst downloads; retry politely and use thumbnails.
-    from urllib.parse import urlsplit, urlunsplit
+    # Route Commons through a public image proxy first; GitHub runner IPs can
+    # receive Wikimedia upload-host 429 responses during bulk photo builds.
+    from urllib.parse import quote, urlsplit, urlunsplit
     parts = urlsplit(url)
     clean_url = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    proxy_url = "https://images.weserv.nl/?url=" + quote(clean_url, safe="") + "&w=1800&output=jpg"
     last_error: Exception | None = None
-    for attempt in range(5):
-        try:
-            response = requests.get(clean_url, headers=HEADERS, timeout=90)
-            if response.status_code == 429 or response.status_code >= 500:
-                time.sleep(min(2 ** attempt, 20))
-                continue
-            response.raise_for_status()
-            return response.content
-        except requests.RequestException as exc:
-            last_error = exc
-            time.sleep(min(2 ** attempt, 20))
+    for candidate in (proxy_url, clean_url):
+        for attempt in range(4):
+            try:
+                response = requests.get(candidate, headers=HEADERS, timeout=90)
+                if response.status_code == 429 or response.status_code >= 500:
+                    time.sleep(min(2 ** attempt, 12))
+                    continue
+                response.raise_for_status()
+                return response.content
+            except requests.RequestException as exc:
+                last_error = exc
+                time.sleep(min(2 ** attempt, 12))
     if last_error:
         raise last_error
-    raise RuntimeError("Unable to download Wikimedia image")
+    raise RuntimeError("Unable to download Wikimedia image through proxy or source")
 
 def load_font(size: int) -> ImageFont.ImageFont:
     candidates = [
