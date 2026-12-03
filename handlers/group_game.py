@@ -15,10 +15,12 @@ from keyboards.group_game import (
     room_list_keyboard,
     location_categories_keyboard,
     locations_keyboard,
+    game_host_controls_keyboard,
 )
 from services.player_manager import player_manager
 from services.data_loader import load_categories, load_locations
 from services.game_manager import get_game_manager, GameManagerError
+from keyboards.private_game import game_main_keyboard
 from states.game_states import CreateRoomStates, JoinRoomStates
 from utils.validators import validate_player_count, validate_room_name
 
@@ -517,6 +519,92 @@ async def start_room_game(callback: CallbackQuery) -> None:
     except Exception:
         logger.exception("Ошибка запуска игры")
         await _answer_error(callback, "Не удалось запустить игру.")
+
+
+
+async def _verify_game_host(callback: CallbackQuery, game_id: int):
+    game = await game_db.get_game(game_id)
+    if game is None:
+        await _answer_error(callback, "Игра не найдена.")
+        return None
+    room = await game_db.get_room(game["room_id"])
+    if room is None or room["owner_id"] != callback.from_user.id:
+        await _answer_error(callback, "Управлять раундами может только организатор.")
+        return None
+    return game
+
+
+@router.callback_query(F.data.startswith("game:host:voting:"))
+async def host_start_voting(callback: CallbackQuery) -> None:
+    try:
+        game_id = int(callback.data.rsplit(":", 1)[1])
+        game = await _verify_game_host(callback, game_id)
+        if game is None:
+            return
+        manager = get_game_manager()
+        if not await manager.start_voting(game_id):
+            await _answer_error(callback, "Сейчас нельзя начать голосование.")
+            return
+        players = await game_db.get_game_players(game_id)
+        for player in players:
+            if player["is_alive"]:
+                await callback.bot.send_message(
+                    player["user_id"],
+                    "🗳 <b>Началось голосование!</b>\n\nВыбери игрока, которого считаешь шпионом, или пропусти голосование.",
+                    reply_markup=game_main_keyboard(game_id, can_vote=True, can_guess=False),
+                    parse_mode="HTML",
+                )
+        await callback.answer("Голосование открыто.")
+    except Exception:
+        logger.exception("Ошибка запуска голосования")
+        await _answer_error(callback, "Не удалось открыть голосование.")
+
+
+@router.callback_query(F.data.startswith("game:host:guess:"))
+async def host_enable_spy_guess(callback: CallbackQuery) -> None:
+    try:
+        game_id = int(callback.data.rsplit(":", 1)[1])
+        game = await _verify_game_host(callback, game_id)
+        if game is None:
+            return
+        manager = get_game_manager()
+        if not await manager.start_spy_guessing(game_id):
+            await _answer_error(callback, "Сейчас нельзя перейти к угадыванию.")
+            return
+        players = await game_db.get_game_players(game_id)
+        for player in players:
+            if player["role"] == "spy" and player["is_alive"]:
+                await callback.bot.send_message(
+                    player["user_id"],
+                    "🕵️ <b>Твой шанс!</b>\n\nПопробуй угадать секретную локацию.",
+                    reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=True),
+                    parse_mode="HTML",
+                )
+        await callback.answer("Шпиону отправлено приглашение.")
+    except Exception:
+        logger.exception("Ошибка перехода к угадыванию")
+        await _answer_error(callback, "Не удалось перейти к угадыванию.")
+
+
+@router.callback_query(F.data.startswith("game:host:cancel:"))
+async def host_cancel_game(callback: CallbackQuery) -> None:
+    try:
+        game_id = int(callback.data.rsplit(":", 1)[1])
+        game = await _verify_game_host(callback, game_id)
+        if game is None:
+            return
+        await get_game_manager().cancel(game_id)
+        players = await game_db.get_game_players(game_id)
+        for player in players:
+            try:
+                await callback.bot.send_message(player["user_id"], "🛑 Игра отменена организатором.")
+            except Exception:
+                logger.warning("Не удалось уведомить игрока об отмене: %s", player["user_id"])
+        await callback.message.edit_text("🛑 <b>Игра отменена.</b>", parse_mode="HTML")
+        await callback.answer("Игра отменена.")
+    except Exception:
+        logger.exception("Ошибка отмены игры")
+        await _answer_error(callback, "Не удалось отменить игру.")
 
 
 @router.callback_query(F.data.startswith("room:refresh:"))
