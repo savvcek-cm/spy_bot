@@ -179,8 +179,8 @@ async def admin_players(callback: CallbackQuery) -> None:
         await deny_access(callback)
         return
     await callback.message.edit_text(
-        "👥 <b>Управление игроками</b>\\n\\n"
-        "Открой профиль по Telegram ID командой:\\n"
+        "👥 <b>Управление игроками</b>\n\n"
+        "Открой профиль по Telegram ID командой:\n"
         "<code>/player 123456789</code>",
         reply_markup=admin_back_keyboard(),
         parse_mode="HTML",
@@ -222,7 +222,7 @@ async def admin_player_lookup(message: Message) -> None:
         builder.button(text="🔒 Заблокировать", callback_data=f"admin:player:block:{user_id}")
     builder.button(text="⬅️ В админ-панель", callback_data="admin:main")
     builder.adjust(1)
-    await message.answer("\\n".join(lines), reply_markup=builder.as_markup(), parse_mode="HTML")
+    await message.answer("\n".join(lines), reply_markup=builder.as_markup(), parse_mode="HTML")
 
 
 @router.callback_query(F.data.startswith("admin:player:block:"))
