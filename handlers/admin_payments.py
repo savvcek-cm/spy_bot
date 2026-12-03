@@ -1,3 +1,5 @@
+import json
+
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -139,7 +141,12 @@ async def process_payment_decision(
         show_alert=True,
     )
 
-    await show_payments(callback)
+    await callback.message.edit_text(
+        "📭 Платёж обработан. Обнови список, чтобы увидеть оставшиеся заявки.",
+        reply_markup=InlineKeyboardBuilder().button(
+            text="↩️ К платежам", callback_data="admin:payments"
+        ).as_markup(),
+    )
 
 
 @router.callback_query(
