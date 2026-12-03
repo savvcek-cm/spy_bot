@@ -116,8 +116,6 @@ async def _submit(callback: CallbackQuery, game_id: int, target_id: int | None, 
             game_state = await manager.get_game_state(game_id)
             finished = game_state.get("status") == "finished"
             if finished:
-                winner_text = "шпионы" if game_state.get("winner") == "spies" else "мирные жители"
-                message += f"\\n🏆 Победили {winner_text}!"
             for player in await game_db.get_game_players(game_id):
                 try:
                     await callback.bot.send_message(
