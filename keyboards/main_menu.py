@@ -32,9 +32,3 @@ def back_to_menu_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="← Главное меню", callback_data="menu:home")
     return builder.as_markup()
-
-
-def cancel_keyboard() -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.button(text="× Отмена", callback_data="menu:cancel")
-    return builder.as_markup()
