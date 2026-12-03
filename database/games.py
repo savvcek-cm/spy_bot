@@ -1109,3 +1109,21 @@ async def cancel_game(game_id: int) -> bool:
 
     await db.commit()
     return cursor.rowcount > 0
+
+
+
+async def advance_game_round(game_id: int) -> bool:
+    """Увеличивает номер раунда после завершённого голосования."""
+    db = await get_connection()
+    cursor = await db.execute(
+        """
+        UPDATE games
+        SET current_round = current_round + 1
+        WHERE id = ?
+          AND status = 'started'
+          AND phase = 'questions'
+        """,
+        (game_id,),
+    )
+    await db.commit()
+    return cursor.rowcount > 0
