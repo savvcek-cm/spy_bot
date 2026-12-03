@@ -405,3 +405,8 @@ class GameManager:
 
 
 game_manager = GameManager()
+
+
+def get_game_manager() -> GameManager:
+    """Возвращает единый экземпляр менеджера игр."""
+    return game_manager
