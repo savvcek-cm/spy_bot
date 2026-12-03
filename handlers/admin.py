@@ -15,11 +15,18 @@ from config import OWNER_ID
 from database.permissions import get_user_roles, has_permission, grant_role, revoke_role, ROLES
 from database.connection import get_connection
 from keyboards.admin import admin_main_keyboard, admin_back_keyboard
-from services.support import (\n    get_open_tickets, get_ticket, get_ticket_messages,\n    add_ticket_message, assign_ticket, change_ticket_status,\n)
+from services.support import (
+    get_open_tickets, get_ticket, get_ticket_messages,
+    add_ticket_message, assign_ticket, change_ticket_status,
+)
 from services.statistics import get_leaderboard
 
 router = Router(name="admin")
-logger = logging.getLogger(__name__)\n\n\nclass SupportReplyStates(StatesGroup):\n    waiting_message = State()
+logger = logging.getLogger(__name__)
+
+
+class SupportReplyStates(StatesGroup):
+    waiting_message = State()
 
 
 async def is_admin(user_id: int) -> bool:
