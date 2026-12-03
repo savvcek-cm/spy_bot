@@ -197,20 +197,27 @@ def main() -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.exists():
             target.unlink()
-        candidates = commons_candidates(query)
-        selected = None
-        for item in candidates:
-            if item["url"] not in used:
-                selected = item
-                break
-        if not selected:
-            raise RuntimeError(f"No unused commercially reusable Commons image found for {relative} ({query})")
-        raw_image = download_image(selected.get("download_url") or selected["url"])
-        if len(raw_image) < 12_000:
+        if relative == "main_cover.jpg" and (ROOT / "assets" / "images" / "main_cover.webp").is_file():
+            selected = {
+                "title": "Existing Spy Bot project cover",
+                "description_url": "",
+                "license": "Existing project asset",
+                "license_url": "",
+                "artist": "",
+                "credit": "Existing repository asset",
+            }
+            raw_image = (ROOT / "assets" / "images" / "main_cover.webp").read_bytes()
+        else:
+            candidates = commons_candidates(query)
+            selected = next((item for item in candidates if item["url"] not in used), None)
+            if not selected:
+                raise RuntimeError(f"No unused commercially reusable Commons image found for {relative} ({query})")
+            raw_image = download_image(selected.get("download_url") or selected["url"])
+            used.add(selected["url"])
+        if len(raw_image) < 2_000:
             raise RuntimeError(f"Image unexpectedly small for {relative}")
         processed = process_image(raw_image, title)
         processed.save(target, "JPEG", quality=84, optimize=True, progressive=True)
-        used.add(selected["url"])
         manifest["assets"][relative] = {
             "title": title,
             "source_title": selected["title"],
