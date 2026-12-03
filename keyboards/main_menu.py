@@ -1,8 +1,4 @@
-"""
-Главное меню Spy Bot — единая сетка и восстановленные исторические подписи.
-Telegram рисует inline-кнопки сам, поэтому визуальная цельность достигается
-одинаковым форматом лейблов, символов и расположения.
-"""
+"""Главное меню Spy Bot с callback-маршрутами, которые реально существуют."""
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
@@ -12,21 +8,18 @@ from config import OWNER_ID
 def main_menu_keyboard(user_id: int | None = None) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
-    # Подписи восстановлены по найденной спецификации старого интерфейса.
+    # Каждый callback ниже имеет зарегистрированный обработчик.
     builder.button(text="◈ Играть", callback_data="menu:play")
     builder.button(text="◉ Профиль", callback_data="menu:profile")
-    builder.button(text="◆ Рейтинг", callback_data="menu:leaderboard")
-    builder.button(text="▣ Коллекция", callback_data="menu:collection")
     builder.button(text="◇ Магазин", callback_data="menu:shop")
-    builder.button(text="¤ Бонусы", callback_data="menu:bonuses")
+    builder.button(text="¤ Кошелёк", callback_data="payments:menu")
     builder.button(text="⚙ Настройки", callback_data="menu:settings")
     builder.button(text="▤ Поддержка", callback_data="menu:support")
 
     if OWNER_ID > 0 and user_id == OWNER_ID:
         builder.button(text="▦ Админ-панель", callback_data="menu:admin")
 
-    # Две одинаковые колонки; административный пункт — отдельной строкой.
-    builder.adjust(2, 2, 2, 2, 1)
+    builder.adjust(2, 2, 2, 1)
     return builder.as_markup()
 
 
