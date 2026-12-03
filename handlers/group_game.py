@@ -563,14 +563,14 @@ async def start_room_game(callback: CallbackQuery) -> None:
 
         for player in game_players:
             if player["role"] == "spy":
-                role_text = "🕵️ <b>ТВОЯ РОЛЬ: ШПИОН</b>\\n\\nТы не знаешь секретную локацию. Не выдай себя и попробуй вычислить место."
+                role_text = "🕵️ <b>ТВОЯ РОЛЬ: ШПИОН</b>\n\nТы не знаешь секретную локацию. Не выдай себя и попробуй вычислить место."
             else:
-                role_text = f"🟢 <b>ТВОЯ РОЛЬ: МИРНЫЙ ЖИТЕЛЬ</b>\\n\\nСекретная локация: <b>{location['name']}</b>\\nОбщайся с другими и вычисли шпиона."
+                role_text = f"🟢 <b>ТВОЯ РОЛЬ: МИРНЫЙ ЖИТЕЛЬ</b>\n\nСекретная локация: <b>{location['name']}</b>\nОбщайся с другими и вычисли шпиона."
 
             try:
                 await callback.bot.send_message(
                     player["user_id"],
-                    f"🎮 <b>Игра началась!</b>\\n\\n{role_text}",
+                    f"🎮 <b>Игра началась!</b>\n\n{role_text}",
                     reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=False),
                     parse_mode="HTML",
                 )
@@ -616,10 +616,10 @@ async def start_room_game(callback: CallbackQuery) -> None:
                     )
 
             await callback.message.edit_text(
-                "⚠️ <b>Игра не запущена</b>\\n\\n"
-                "Не удалось доставить роль следующим игрокам:\\n"
-                + "\\n".join(f"• <code>{user_id}</code>" for user_id in delivery_failures)
-                + "\\n\\nКомната возвращена в ожидание. Пусть игроки откроют личный чат с ботом и нажмут /start, затем повторите запуск.",
+                "⚠️ <b>Игра не запущена</b>\n\n"
+                "Не удалось доставить роль следующим игрокам:\n"
+                + "\n".join(f"• <code>{user_id}</code>" for user_id in delivery_failures)
+                + "\n\nКомната возвращена в ожидание. Пусть игроки откроют личный чат с ботом и нажмут /start, затем повторите запуск.",
                 parse_mode="HTML",
                 reply_markup=room_actions_keyboard(room_id, is_owner=True, is_member=True),
             )
