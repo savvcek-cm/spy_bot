@@ -33,7 +33,7 @@ def start_lobby_animation(
     viewer_id: int,
 ) -> None:
     """Запускает или заменяет анимацию конкретного сообщения лобби."""
-    key = (chat_id, message_id)
+    key = (chat_id, room_id)
     previous = _tasks.get(key)
     if previous and not previous.done():
         previous.cancel()
