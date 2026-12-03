@@ -1,7 +1,7 @@
-"""Обратная совместимость публичного API клавиатур Spy Bot.
+"""Публичные экспорты клавиатур Spy Bot.
 
-Экспорты загружаются лениво: импорт одного модуля клавиатур не должен
-инициализировать остальные модули и создавать циклические зависимости.
+Здесь перечислены только реально существующие функции. Импорты ленивые,
+чтобы избежать циклической загрузки модулей клавиатур.
 """
 
 from importlib import import_module
@@ -11,10 +11,8 @@ _EXPORTS = {
     "back_to_menu_keyboard": "keyboards.main_menu",
     "cancel_keyboard": "keyboards.main_menu",
     "play_menu_keyboard": "keyboards.group_game",
-    "room_actions_keyboard": "keyboards.group_game",
-    "room_settings_keyboard": "keyboards.group_game",
     "room_creation_confirmation_keyboard": "keyboards.group_game",
-    "room_confirmation_keyboard": "keyboards.group_game",
+    "room_actions_keyboard": "keyboards.group_game",
     "room_list_keyboard": "keyboards.group_game",
     "game_main_keyboard": "keyboards.private_game",
     "players_keyboard": "keyboards.private_game",
@@ -31,6 +29,7 @@ _EXPORTS = {
     "staff_management_keyboard": "keyboards.admin",
     "staff_role_keyboard": "keyboards.admin",
     "confirmation_keyboard": "keyboards.admin",
+    "payment_actions_keyboard": "keyboards.admin",
     "settings_keyboard": "keyboards.settings",
     "privacy_keyboard": "keyboards.settings",
     "notifications_keyboard": "keyboards.settings",
@@ -56,15 +55,8 @@ def __getattr__(name: str):
     module_name = _EXPORTS.get(name)
     if module_name is None:
         raise AttributeError(f"module 'keyboards' has no attribute {name!r}")
-
     module = import_module(module_name)
-    try:
-        value = getattr(module, name)
-    except AttributeError as exc:
-        raise AttributeError(
-            f"Keyboard export {name!r} is not implemented in {module_name}"
-        ) from exc
-
+    value = getattr(module, name)
     globals()[name] = value
     return value
 
