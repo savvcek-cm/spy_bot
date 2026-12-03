@@ -121,7 +121,7 @@ async def return_to_main_menu(callback: CallbackQuery) -> None:
     user = callback.from_user
     caption = panel(
         "Главное меню",
-        "<b>Выбери действие:</b>\\n\\n"
+        "<b>Выбери действие:</b>\n\n"
         "🎮 Создавай комнаты и играй с друзьями в групповом чате.",
     )
     keyboard = main_menu_keyboard(user.id)
