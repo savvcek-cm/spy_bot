@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 
 from aiogram import Router, F
@@ -204,44 +205,70 @@ async def receive_evidence(
         )
         return
 
-    evidence = None
+    screenshot_file_id = data.get("screenshot_file_id")
+    pdf_file_id = data.get("pdf_file_id")
 
     if message.photo:
-        evidence = message.photo[-1].file_id
+        screenshot_file_id = message.photo[-1].file_id
+        await state.update_data(screenshot_file_id=screenshot_file_id)
     elif message.document:
-        evidence = message.document.file_id
-    elif message.text:
-        evidence = message.text.strip()
-
-    if not evidence:
+        document = message.document
+        is_pdf = (
+            document.mime_type == "application/pdf"
+            or (document.file_name or "").lower().endswith(".pdf")
+        )
+        if not is_pdf:
+            await message.answer(
+                "Нужен именно PDF-чек. Отправь его отдельным файлом."
+            )
+            return
+        if document.file_size and document.file_size > 10 * 1024 * 1024:
+            await message.answer("PDF слишком большой. Максимальный размер — 10 МБ.")
+            return
+        pdf_file_id = document.file_id
+        await state.update_data(pdf_file_id=pdf_file_id)
+    else:
         await message.answer(
-            "Отправь скриншот, документ или текстовое подтверждение."
+            "Пришли два файла: сначала скриншот перевода как фото, "
+            "затем PDF-чек. Заявка отправится на проверку автоматически, "
+            "когда будут оба файла."
         )
         return
 
+    if not screenshot_file_id or not pdf_file_id:
+        missing = "PDF-чек" if screenshot_file_id else "скриншот перевода"
+        await message.answer(
+            f"✅ Файл принят. Теперь пришли {missing}."
+        )
+        return
+
+    evidence = json.dumps(
+        {
+            "screenshot_file_id": screenshot_file_id,
+            "pdf_file_id": pdf_file_id,
+        },
+        ensure_ascii=False,
+    )
+
     try:
         await submit_payment_evidence(
-            payment_id=payment_id,
+            payment_id=int(payment_id),
             buyer_id=message.from_user.id,
             evidence_reference=evidence,
-            note="Подтверждение отправлено пользователем.",
+            note="Получены скриншот перевода и PDF-чек.",
         )
-
         await state.clear()
-
         await message.answer(
-            f"✅ Подтверждение для заявки #{payment_id} отправлено.\n\n"
-            "Платёж ожидает ручной проверки сотрудником. "
-            "Шпины будут начислены только после подтверждения."
+            f"✅ Оба подтверждения для заявки #{payment_id} получены.\\n\\n"
+            "Платёж отправлен на ручную проверку. "
+            "Шпины будут начислены только после подтверждения сотрудником."
         )
-
     except PaymentError as error:
         await message.answer(str(error))
-
     except Exception:
-        logger.exception("Ошибка отправки подтверждения оплаты")
+        logger.exception("Ошибка отправки подтверждений оплаты")
         await message.answer(
-            "Не удалось отправить подтверждение. Попробуй позже."
+            "Не удалось отправить подтверждения. Попробуй позже."
         )
 
 
