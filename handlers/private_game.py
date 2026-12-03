@@ -86,7 +86,7 @@ async def leave_game(callback: CallbackQuery):
         )
 
 
-@router.callback_query(F.data == "game:guess")
+@router.callback_query(F.data.regexp(r"^game:guess:\\d+$"))
 async def begin_spy_guess(
     callback: CallbackQuery,
     state: FSMContext,
@@ -182,6 +182,46 @@ async def cancel_spy_guess(
 
     await callback.message.edit_text(
         "Ввод локации отменён."
+    )
+    await callback.answer()
+
+
+
+@router.callback_query(F.data.regexp(r"^game:status:\\d+$"))
+async def show_game_status(callback: CallbackQuery):
+    try:
+        game_id = int(callback.data.rsplit(":", 1)[1])
+        manager = get_game_manager()
+        state = await manager.get_game_state_for_player(callback.from_user.id)
+        if not state or state["game_id"] != game_id:
+            await callback.answer("Активная игра не найдена.", show_alert=True)
+            return
+        role = "🕵️ Шпион" if state["role"] == "spy" else "🟢 Мирный житель"
+        location = state.get("location")
+        text = (
+            "🎮 <b>Твоя игра</b>\\n\\n"
+            f"Роль: <b>{role}</b>\\n"
+            f"Статус: <b>{state['status']}</b>\\n"
+            f"Этап: <b>{state['phase']}</b>\\n"
+        )
+        if location:
+            text += f"Локация: <b>{location}</b>\\n"
+        await callback.message.answer(text, parse_mode="HTML")
+        await callback.answer()
+    except Exception:
+        logger.exception("Не удалось показать состояние игры")
+        await callback.answer("Не удалось получить состояние.", show_alert=True)
+
+
+@router.callback_query(F.data == "game:rules")
+async def show_game_rules(callback: CallbackQuery):
+    await callback.message.answer(
+        "❓ <b>Правила</b>\\n\\n"
+        "Мирные жители знают локацию, шпион — нет.\\n"
+        "Общайтесь и задавайте вопросы, не называя место напрямую. "
+        "Во время голосования выберите подозреваемого или пропустите голос. "
+        "На отдельном этапе шпион может попытаться угадать локацию.",
+        parse_mode="HTML",
     )
     await callback.answer()
 
