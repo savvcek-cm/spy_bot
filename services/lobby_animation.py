@@ -57,7 +57,7 @@ async def _animate_lobby(
     room_id: int,
     viewer_id: int,
 ) -> None:
-    key = (chat_id, message_id)
+    key = (chat_id, room_id)
     loop = asyncio.get_running_loop()
     deadline = loop.time() + _ANIMATION_MAX_SECONDS
     frame = 1
