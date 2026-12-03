@@ -386,6 +386,13 @@ class GameManager:
             event_data={"attempts_left": result["attempts_left"]},
             is_private=True,
         )
+        if result["attempts_left"] <= 0:
+            await game_db.set_game_phase(game_id, "questions", "started")
+            await game_db.add_game_event(
+                game_id,
+                "spy_guessing_failed",
+                user_id=user_id,
+            )
         result["winner"] = None
         return result
 
