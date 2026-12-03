@@ -5,19 +5,16 @@ from aiogram.types import CallbackQuery
 
 from database.users import get_user_profile, set_profile_privacy
 from keyboards.profile import profile_keyboard
-from keyboards.settings import (
-    settings_keyboard,
-    privacy_keyboard,
-)
+from keyboards.settings import settings_keyboard, privacy_keyboard
 
 router = Router(name="settings")
 logger = logging.getLogger(__name__)
 
 
 @router.callback_query(F.data == "menu:settings")
-async def open_settings(callback: CallbackQuery):
+async def open_settings(callback: CallbackQuery) -> None:
     await callback.message.edit_text(
-        "⚙️ <b>Настройки</b>\n\nВыбери нужный раздел.",
+        "⚙️ <b>Настройки</b>\\n\\nВыбери нужный раздел.",
         reply_markup=settings_keyboard(),
         parse_mode="HTML",
     )
@@ -25,7 +22,7 @@ async def open_settings(callback: CallbackQuery):
 
 
 @router.callback_query(F.data == "settings:profile")
-async def settings_profile(callback: CallbackQuery):
+async def settings_profile(callback: CallbackQuery) -> None:
     await callback.message.edit_text(
         "👤 <b>Твой профиль</b>\\n\\nВыбери действие:",
         reply_markup=profile_keyboard(callback.from_user.id),
@@ -35,12 +32,12 @@ async def settings_profile(callback: CallbackQuery):
 
 
 @router.callback_query(F.data == "settings:privacy")
-async def open_privacy_settings(callback: CallbackQuery):
+async def open_privacy_settings(callback: CallbackQuery) -> None:
     try:
         profile = await get_user_profile(callback.from_user.id)
         is_private = bool(profile["is_private"]) if profile else False
         await callback.message.edit_text(
-            "🔒 <b>Приватность</b>\n\n"
+            "🔒 <b>Приватность</b>\\n\\n"
             f"Сейчас профиль {'приватный' if is_private else 'открытый'}.",
             reply_markup=privacy_keyboard(is_private),
             parse_mode="HTML",
@@ -52,7 +49,7 @@ async def open_privacy_settings(callback: CallbackQuery):
 
 
 @router.callback_query(F.data == "settings:privacy:toggle")
-async def toggle_privacy(callback: CallbackQuery):
+async def toggle_privacy(callback: CallbackQuery) -> None:
     try:
         profile = await get_user_profile(callback.from_user.id)
         if not profile:
@@ -63,7 +60,7 @@ async def toggle_privacy(callback: CallbackQuery):
         await set_profile_privacy(callback.from_user.id, new_value)
 
         await callback.message.edit_text(
-            "🔒 <b>Приватность</b>\n\n"
+            "🔒 <b>Приватность</b>\\n\\n"
             f"Профиль теперь {'приватный' if new_value else 'открытый'}.",
             reply_markup=privacy_keyboard(new_value),
             parse_mode="HTML",
@@ -74,69 +71,37 @@ async def toggle_privacy(callback: CallbackQuery):
         await callback.answer("Не удалось изменить настройку.", show_alert=True)
 
 
-@router.callback_query(F.data == "settings:notifications")
-async def open_notifications(callback: CallbackQuery):
-    await callback.message.edit_text(
-        "🔔 <b>Уведомления</b>\n\n"
-        "Персональное управление уведомлениями пока не подключено.",
-        reply_markup=notifications_keyboard(),
-        parse_mode="HTML",
-    )
-    await callback.answer()
-
-
-@router.callback_query(F.data == "settings:game")
-async def open_game_settings(callback: CallbackQuery):
-    await callback.message.edit_text(
-        "🎮 <b>Игровые настройки</b>\n\n"
-        "Выбери раздел. Сохранение предпочтений будет подключено отдельно.",
-        reply_markup=game_settings_keyboard(),
-        parse_mode="HTML",
-    )
-    await callback.answer()
-
-
-@router.callback_query(F.data.startswith("settings:game:"))
-async def game_setting_placeholder(callback: CallbackQuery):
-    option = callback.data.rsplit(":", 1)[1]
-    if option not in {"mode", "locations"}:
-        await callback.answer("Неизвестная настройка.", show_alert=True)
-        return
-
+@router.callback_query(F.data.in_({
+    "settings:notifications",
+    "settings:game",
+    "settings:language",
+}))
+async def unavailable_legacy_settings(callback: CallbackQuery) -> None:
+    """Gracefully handle old Telegram messages with retired settings buttons."""
     await callback.answer(
-        "Эта настройка пока не сохраняется.",
+        "Этот раздел пока недоступен и убран из актуального меню.",
         show_alert=True,
     )
 
 
-@router.callback_query(F.data == "settings:language")
-async def open_language_settings(callback: CallbackQuery):
-    await callback.message.edit_text(
-        "🌐 <b>Язык интерфейса</b>\n\nВыбери язык:",
-        reply_markup=language_keyboard(),
-        parse_mode="HTML",
+@router.callback_query(F.data.startswith("settings:game:"))
+async def unavailable_legacy_game_setting(callback: CallbackQuery) -> None:
+    await callback.answer(
+        "Игровые предпочтения пока не сохраняются.",
+        show_alert=True,
     )
-    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("settings:language:"))
-async def choose_language(callback: CallbackQuery):
-    language = callback.data.rsplit(":", 1)[1]
-    if language not in {"ru", "en"}:
-        await callback.answer("Неизвестный язык.", show_alert=True)
-        return
-
-    if language == "en":
-        await callback.answer(
-            "Английский интерфейс ещё не подключён.",
-            show_alert=True,
-        )
-    else:
-        await callback.answer("У тебя уже выбран русский язык.")
+async def unavailable_legacy_language_setting(callback: CallbackQuery) -> None:
+    await callback.answer(
+        "Сейчас доступен только русский интерфейс.",
+        show_alert=True,
+    )
 
 
 @router.callback_query(F.data.in_({"settings:back", "settings:privacy:back"}))
-async def settings_back(callback: CallbackQuery):
+async def settings_back(callback: CallbackQuery) -> None:
     await callback.message.edit_text(
         "⚙️ <b>Настройки</b>",
         reply_markup=settings_keyboard(),
