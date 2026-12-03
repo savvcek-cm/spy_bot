@@ -141,21 +141,37 @@ async def receive_spy_guess(
 
         if result.get("correct"):
             await message.answer(
-                "🎯 <b>Ты угадал локацию!</b>\n\n"
-                "Шпионы получают победу!",
+                "🎯 <b>Ты угадал локацию!</b>\\n\\nШпионы получают победу!",
                 parse_mode="HTML",
             )
+            for player in await game_db.get_game_players(game["id"]):
+                try:
+                    await message.bot.send_message(
+                        player["user_id"],
+                        "🏆 <b>Игра завершена!</b> Шпион угадал локацию. Победили шпионы.",
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    logger.warning("Не удалось уведомить игрока %s о победе шпионов", player["user_id"])
         else:
             remaining = result.get("attempts_remaining", result.get("attempts_left"))
-
             if remaining is None:
                 remaining = "?"
-
             await message.answer(
-                "❌ Неверная локация.\n\n"
+                "❌ Неверная локация.\\n\\n"
                 f"Осталось попыток: <b>{remaining}</b>",
                 parse_mode="HTML",
             )
+            if remaining == 0:
+                for player in await game_db.get_game_players(game["id"]):
+                    try:
+                        await message.bot.send_message(
+                            player["user_id"],
+                            "💬 Шпион не угадал локацию. Обсуждение продолжается — организатор может открыть новое голосование.",
+                            parse_mode="HTML",
+                        )
+                    except Exception:
+                        logger.warning("Не удалось уведомить игрока %s о продолжении", player["user_id"])
 
     except GameManagerError as error:
         await message.answer(f"⚠️ {error}")
