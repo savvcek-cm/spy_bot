@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+from html import escape
 
 from aiogram import Router, F
 from aiogram.fsm.context import FSMContext
@@ -16,6 +17,8 @@ from aiogram.types import (
     InlineKeyboardButton,
 )
 
+from database.connection import get_connection
+from database.permissions import has_permission
 from services.support import (
     create_ticket,
     get_user_tickets,
@@ -94,6 +97,58 @@ def cancel_keyboard() -> InlineKeyboardMarkup:
             ]
         ]
     )
+
+
+
+async def _notify_support_staff(bot, ticket_id: int) -> None:
+    db = await get_connection()
+    async with db.execute(
+        """
+        SELECT DISTINCT user_id
+        FROM staff_role_assignments
+        WHERE is_active = 1
+          AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+        """
+    ) as cursor:
+        staff_rows = await cursor.fetchall()
+    ticket = await get_ticket(ticket_id)
+    if ticket is None:
+        return
+    for row in staff_rows:
+        staff_id = int(row["user_id"])
+        try:
+            if await has_permission(staff_id, "support.view"):
+                await bot.send_message(
+                    staff_id,
+                    "🎫 <b>Новое обращение в поддержку</b>\n\n"
+                    f"Номер: <b>#{ticket_id}</b>\n"
+                    f"Тема: {escape(str(ticket['subject']))}\n"
+                    f"Игрок: <code>{ticket['user_id']}</code>\n"
+                    "Открой /admin → Поддержка.",
+                    parse_mode="HTML",
+                )
+        except Exception:
+            logger.warning("Не удалось уведомить сотрудника поддержки %s", staff_id)
+
+
+@router.callback_query(F.data == "menu:support")
+async def open_support_from_menu(callback: CallbackQuery) -> None:
+    """Открывает поддержку из inline главного меню."""
+    # Удаляем исходную фотокарточку меню: дальнейшие экраны поддержки
+    # используют edit_text и должны работать с обычным текстовым сообщением.
+    try:
+        await callback.message.delete()
+    except Exception:
+        logger.debug("Could not delete the previous menu message", exc_info=True)
+
+    await callback.message.answer(
+        "🆘 <b>Центр поддержки Spy Bot</b>\n\n"
+        "Здесь ты можешь обратиться к нашей команде.\n"
+        "Выбери нужный раздел:",
+        reply_markup=support_keyboard(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
 
 
 @router.message(F.text == "🆘 Поддержка")
@@ -194,6 +249,7 @@ async def receive_ticket_message(
             subject=data["subject"],
             message=text,
         )
+        await _notify_support_staff(message.bot, ticket_id)
 
         await state.clear()
 

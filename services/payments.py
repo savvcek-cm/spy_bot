@@ -62,6 +62,33 @@ async def create_payment(
     if user is None:
         raise PaymentError("Пользователь не найден.")
 
+    async with db.execute(
+        """
+        SELECT id
+        FROM payment_records
+        WHERE buyer_id = ?
+          AND product_type = ?
+          AND product_description = ?
+          AND amount_rub = ?
+          AND amount_spins = ?
+          AND status IN ('pending', 'awaiting_verification')
+          AND created_at >= datetime('now', '-15 minutes')
+        ORDER BY created_at DESC
+        LIMIT 1
+        """,
+        (
+            buyer_id,
+            product_type,
+            product_description,
+            amount_rub,
+            amount_spins,
+        ),
+    ) as cursor:
+        existing = await cursor.fetchone()
+
+    if existing is not None:
+        return int(existing["id"])
+
     cursor = await db.execute(
         """
         INSERT INTO payment_records (
@@ -185,6 +212,21 @@ async def submit_payment_evidence(
 
         if payment["status"] not in {"pending", "awaiting_verification"}:
             raise PaymentError("Этот платёж нельзя изменить.")
+
+        async with db.execute(
+            """
+            SELECT id
+            FROM payment_verifications
+            WHERE payment_id = ?
+              AND verification_status = 'needs_review'
+            LIMIT 1
+            """,
+            (payment_id,),
+        ) as cursor:
+            existing_evidence = await cursor.fetchone()
+
+        if existing_evidence is not None:
+            raise PaymentError("Подтверждения по этой заявке уже отправлены.")
 
         await db.execute(
             """
@@ -421,3 +463,25 @@ async def reject_payment(
     except Exception:
         await db.rollback()
         raise
+
+
+
+async def get_payment_evidence(payment_id: int) -> str | None:
+    """Return the latest submitted evidence payload for staff review."""
+    if payment_id <= 0:
+        return None
+    db = await get_connection()
+    async with db.execute(
+        """
+        SELECT evidence_reference
+        FROM payment_verifications
+        WHERE payment_id = ?
+          AND verification_status = 'needs_review'
+          AND evidence_reference IS NOT NULL
+        ORDER BY id DESC
+        LIMIT 1
+        """,
+        (payment_id,),
+    ) as cursor:
+        row = await cursor.fetchone()
+    return str(row["evidence_reference"]) if row else None

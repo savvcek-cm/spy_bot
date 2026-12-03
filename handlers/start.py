@@ -4,17 +4,20 @@
 
 import logging
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import CommandStart, Command
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, FSInputFile, Message
 from aiogram.enums import ChatType
 from keyboards.group_game import play_menu_keyboard
 
 from database.users import register_user
 from keyboards.main_menu import main_menu_keyboard
 from utils.texts import BOT_WELCOME
+from pathlib import Path
+from services.ui_theme import panel
 
 router = Router(name="start")
+MAIN_MENU_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "images" / "main_cover.webp"
 logger = logging.getLogger(__name__)
 
 
@@ -83,3 +86,19 @@ async def help_handler(message: Message):
         reply_markup=main_menu_keyboard(message.from_user.id if message.from_user else None),
         parse_mode="HTML",
     )
+
+
+@router.callback_query(F.data == "menu:home")
+async def return_to_main_menu(callback: CallbackQuery) -> None:
+    user = callback.from_user
+    caption = panel("Главное меню", "<b>Выбери действие:</b>\n\n🎮 Создавай комнаты и играй с друзьями в групповом чате.")
+    keyboard = main_menu_keyboard(user.id)
+    try:
+        if callback.message.photo:
+            await callback.message.edit_caption(caption=caption, reply_markup=keyboard, parse_mode="HTML")
+        else:
+            await callback.message.edit_text(text=caption, reply_markup=keyboard, parse_mode="HTML")
+        await callback.answer()
+    except Exception:
+        logger.exception("Could not return to main menu")
+        await callback.answer("Не удалось открыть главное меню.", show_alert=True)
