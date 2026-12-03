@@ -15,7 +15,7 @@ from handlers import get_routers
 from services.data_loader import load_all_game_data
 from services.logging_service import setup_logging
 from services.cards import initialize_cards
-from services.game_timers import restore_game_timers
+from services.game_timers import restore_game_timers, cancel_all_game_timers
 from services.room_cleanup import run_room_cleanup
 
 
@@ -155,6 +155,8 @@ async def main() -> None:
                 await room_cleanup_task
             except asyncio.CancelledError:
                 pass
+
+        await cancel_all_game_timers()
         await bot.session.close()
 
         if database_initialized:
