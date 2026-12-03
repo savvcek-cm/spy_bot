@@ -23,7 +23,7 @@ def main_menu_keyboard(user_id: int | None = None) -> InlineKeyboardMarkup:
 
     # The owner gets a visible entry point; all actions are re-authorized
     # inside handlers/admin.py and are never trusted from the keyboard.
-    if OWNER_ID > 0 and (user_id is None or user_id == OWNER_ID):
+    if OWNER_ID > 0 and user_id == OWNER_ID:
         builder.button(text="🛡 Админ-панель", callback_data="menu:admin")
 
     builder.adjust(2, 2, 2, 2, 1)
