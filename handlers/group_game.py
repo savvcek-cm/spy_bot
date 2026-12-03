@@ -4,7 +4,8 @@ import logging
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, Message, FSInputFile
+from pathlib import Path
 from aiogram.exceptions import TelegramForbiddenError
 
 from database import games as game_db
@@ -30,6 +31,40 @@ from utils.validators import validate_player_count, validate_room_name
 
 router = Router(name="group_game")
 logger = logging.getLogger(__name__)
+
+
+def _photo_asset(kind: str, asset_id: str) -> Path:
+    """Return a generated 16:9 photo asset path for a category or location."""
+    return (
+        Path(__file__).resolve().parent.parent
+        / "assets" / "images" / "photo-pack" / kind
+        / f"{asset_id}.jpg"
+    )
+
+
+async def _send_photo_panel(
+    callback: CallbackQuery,
+    photo_path: Path,
+    caption: str,
+    reply_markup,
+) -> None:
+    if photo_path.is_file():
+        await callback.message.answer_photo(
+            photo=FSInputFile(photo_path),
+            caption=caption,
+            reply_markup=reply_markup,
+            parse_mode="HTML",
+        )
+        try:
+            await callback.message.delete()
+        except Exception:
+            logger.debug("Could not remove previous text panel", exc_info=True)
+    else:
+        await callback.message.edit_text(
+            caption,
+            reply_markup=reply_markup,
+            parse_mode="HTML",
+        )
 
 
 async def _answer_error(callback: CallbackQuery, message: str) -> None:
@@ -428,10 +463,11 @@ async def begin_room_start(callback: CallbackQuery) -> None:
             return
         data = load_categories()
         categories = data.get("categories", []) if isinstance(data, dict) else data
-        await callback.message.edit_text(
+        await _send_photo_panel(
+            callback,
+            _photo_asset("categories", "public_places"),
             "🗺 <b>Выбор локации</b>\n\nВыбери категорию:",
-            reply_markup=location_categories_keyboard(categories, room_id),
-            parse_mode="HTML",
+            location_categories_keyboard(categories, room_id),
         )
         await callback.answer()
     except Exception:
@@ -458,10 +494,11 @@ async def choose_location_category(callback: CallbackQuery) -> None:
         categories = cat_data.get("categories", []) if isinstance(cat_data, dict) else cat_data
         category = next((item for item in categories if item.get("category_id") == category_id), None)
         title = category.get("title", "Локации") if category else "Локации"
-        await callback.message.edit_text(
+        await _send_photo_panel(
+            callback,
+            _photo_asset("categories", category_id),
             f"📍 <b>{title}</b>\n\nВыбери место:",
-            reply_markup=locations_keyboard(selected, room_id, category_id),
-            parse_mode="HTML",
+            locations_keyboard(selected, room_id, category_id),
         )
         await callback.answer()
     except Exception:
@@ -533,12 +570,14 @@ async def start_room_game(callback: CallbackQuery) -> None:
                 reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=False),
                 parse_mode="HTML",
             )
-        await callback.message.edit_text(
+        await _send_photo_panel(
+            callback,
+            _photo_asset("locations", location_id),
             "🚀 <b>Игра запущена!</b>\n\n"
+            f"Локация: <b>{location['name']}</b>\n"
             f"Игроков: <b>{len(players)}</b>. Роли отправлены в личные сообщения.\n\n"
             "Управление раундами — кнопками ниже.",
-            reply_markup=game_host_controls_keyboard(game_id),
-            parse_mode="HTML",
+            game_host_controls_keyboard(game_id),
         )
         await schedule_game_timer(callback.bot, game_id, "discussion", DEFAULT_ROUND_TIME)
         await callback.answer("Игра началась!")
