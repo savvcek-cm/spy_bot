@@ -226,8 +226,6 @@ def validate_config() -> None:
             "Add your Telegram ID to the .env file."
         )
 
-    if not BOT_USERNAME:
-        raise RuntimeError(
-            "BOT_USERNAME is missing. "
-            "Add your bot username without @ to the .env file."
-        )
+    # BOT_USERNAME is informational only. The authoritative identity is
+    # obtained from Telegram getMe at startup, so a missing/mistyped
+    # username must not prevent the bot from starting.
