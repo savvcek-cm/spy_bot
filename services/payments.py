@@ -62,6 +62,33 @@ async def create_payment(
     if user is None:
         raise PaymentError("Пользователь не найден.")
 
+    async with db.execute(
+        """
+        SELECT id
+        FROM payment_records
+        WHERE buyer_id = ?
+          AND product_type = ?
+          AND product_description = ?
+          AND amount_rub = ?
+          AND amount_spins = ?
+          AND status IN ('pending', 'awaiting_verification')
+          AND created_at >= datetime('now', '-15 minutes')
+        ORDER BY created_at DESC
+        LIMIT 1
+        """,
+        (
+            buyer_id,
+            product_type,
+            product_description,
+            amount_rub,
+            amount_spins,
+        ),
+    ) as cursor:
+        existing = await cursor.fetchone()
+
+    if existing is not None:
+        return int(existing["id"])
+
     cursor = await db.execute(
         """
         INSERT INTO payment_records (
