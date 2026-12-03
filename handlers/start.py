@@ -17,7 +17,7 @@ from pathlib import Path
 from services.ui_theme import panel
 
 router = Router(name="start")
-MAIN_MENU_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "images" / "main_cover.webp"
+MAIN_MENU_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "images" / "photo-pack" / "main_cover.jpg"
 logger = logging.getLogger(__name__)
 
 
@@ -32,22 +32,44 @@ async def start_handler(message: Message):
         await register_user(user)
 
         if message.chat.type in {ChatType.GROUP, ChatType.SUPERGROUP}:
-            await message.answer(
+            group_caption = (
                 "🕵️ <b>Spy Bot — игровой центр</b>\n\n"
                 "Создавай публичные комнаты, собирай игроков и начинай игру.\n\n"
-                "Выбери действие:",
-                reply_markup=play_menu_keyboard(),
-                parse_mode="HTML",
+                "Выбери действие:"
             )
+            if MAIN_MENU_IMAGE.is_file():
+                await message.answer_photo(
+                    photo=FSInputFile(MAIN_MENU_IMAGE),
+                    caption=group_caption,
+                    reply_markup=play_menu_keyboard(),
+                    parse_mode="HTML",
+                )
+            else:
+                await message.answer(
+                    group_caption,
+                    reply_markup=play_menu_keyboard(),
+                    parse_mode="HTML",
+                )
             return
 
-        await message.answer(
+        welcome_caption = (
             BOT_WELCOME + "\n\n"
             "🎮 <b>Играть можно в групповом чате:</b> добавь туда @spyfol_bot "
-            "и открой игровой центр командой /start.",
-            reply_markup=main_menu_keyboard(user.id),
-            parse_mode="HTML",
+            "и открой игровой центр командой /start."
         )
+        if MAIN_MENU_IMAGE.is_file():
+            await message.answer_photo(
+                photo=FSInputFile(MAIN_MENU_IMAGE),
+                caption=welcome_caption,
+                reply_markup=main_menu_keyboard(user.id),
+                parse_mode="HTML",
+            )
+        else:
+            await message.answer(
+                welcome_caption,
+                reply_markup=main_menu_keyboard(user.id),
+                parse_mode="HTML",
+            )
     except Exception:
         logger.exception("Ошибка при обработке /start для user_id=%s", user.id)
         await message.answer("⚠️ Не удалось открыть главное меню. Попробуй ещё раз позже.")

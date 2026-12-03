@@ -1,0 +1,51 @@
+name: Build branded photo pack
+
+on:
+  push:
+    branches:
+      - photos/auto-photo-pack
+    paths:
+      - tools/build_photo_pack.py
+      - .github/workflows/build-photo-pack.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spy-bot-photo-pack
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout photo branch
+        uses: actions/checkout@v4
+        with:
+          ref: photos/auto-photo-pack
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install image tooling
+        run: python -m pip install --upgrade pip pillow requests
+
+      - name: Download, license-check and art-direct 37 photos
+        run: python tools/build_photo_pack.py
+
+      - name: Commit generated image pack
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/images/photo-pack
+          if git diff --cached --quiet; then
+            echo "Photo pack is already current."
+          else
+            git commit -m "Add 37 branded noir category and location photos"
+            git push origin HEAD:photos/auto-photo-pack
+          fi
