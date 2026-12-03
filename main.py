@@ -7,7 +7,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 
-from config import BOT_TOKEN, BOT_USERNAME, validate_config
+from config import BOT_TOKEN, BOT_USERNAME, OWNER_ID, validate_config
 from database.connection import init_db, close_db
 from database.permissions import initialize_permissions
 from database.achievements import initialize_achievements
@@ -36,6 +36,19 @@ def configure_runtime_logging() -> None:
         root.addHandler(handler)
 
     logging.getLogger("aiogram").setLevel(logging.INFO)
+
+
+async def notify_owner_startup(bot: Bot, logger: logging.Logger) -> None:
+    """Send the owner a concise confirmation after successful initialization."""
+    if OWNER_ID <= 0:
+        logger.warning("Owner startup notification skipped: OWNER_ID is not configured")
+        return
+
+    try:
+        await bot.send_message(OWNER_ID, "✅ Spy Bot запущен. Обновление завершено.")
+        logger.info("Owner startup notification sent")
+    except TelegramAPIError:
+        logger.exception("Could not send startup notification to OWNER_ID=%s", OWNER_ID)
 
 
 async def main() -> None:
@@ -109,6 +122,8 @@ async def main() -> None:
         inserted_cards = await initialize_cards()
         logger.info("Shop cards initialized: %s", inserted_cards)
         logger.info("Database and game data initialized successfully")
+
+        await notify_owner_startup(bot, logger)
 
         logger.info(
             "Starting Telegram polling for @%s (bot_id=%s)",
