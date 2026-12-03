@@ -68,35 +68,61 @@ def plain(value: Any) -> str:
     return str(value or "")
 
 def commons_candidates(query: str) -> list[dict[str, Any]]:
-    params = {
-        "action": "query", "format": "json", "generator": "search",
-        "gsrsearch": f"filetype:bitmap {query}", "gsrnamespace": 6,
-        "gsrlimit": 18, "prop": "imageinfo", "iiprop": "url|extmetadata",
-    }
-    response = requests.get(API, params=params, headers=HEADERS, timeout=45)
-    response.raise_for_status()
-    pages = response.json().get("query", {}).get("pages", {})
-    results = []
-    for page in pages.values():
-        infos = page.get("imageinfo") or []
-        if not infos:
-            continue
-        info = infos[0]
-        meta = info.get("extmetadata", {})
-        license_name = plain(meta.get("LicenseShortName"))
-        if license_name not in ALLOWED and not license_name.startswith(("CC BY", "CC0")):
-            continue
-        url = info.get("url")
-        if url:
-            results.append({
-                "title": page.get("title", ""),
-                "url": url,
-                "description_url": info.get("descriptionurl", ""),
-                "license": license_name,
-                "license_url": plain(meta.get("LicenseUrl")),
-                "artist": plain(meta.get("Artist")),
-                "credit": plain(meta.get("Credit")),
-            })
+    words = query.split()
+    variants = [
+        query,
+        " ".join(words[:4]),
+        " ".join(words[:3]),
+        " ".join(words[-3:]),
+        " ".join(words[:2]),
+    ]
+    seen_titles: set[str] = set()
+    results: list[dict[str, Any]] = []
+    for search in dict.fromkeys(variants):
+        params = {
+            "action": "query", "format": "json", "generator": "search",
+            "gsrsearch": search, "gsrnamespace": 6,
+            "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|extmetadata",
+        }
+        response = requests.get(API, params=params, headers=HEADERS, timeout=45)
+        response.raise_for_status()
+        pages = response.json().get("query", {}).get("pages", {})
+        for page in pages.values():
+            title = page.get("title", "")
+            if title in seen_titles:
+                continue
+            seen_titles.add(title)
+            infos = page.get("imageinfo") or []
+            if not infos:
+                continue
+            info = infos[0]
+            meta = info.get("extmetadata", {})
+            license_name = plain(meta.get("LicenseShortName"))
+            normalized = license_name.lower().replace("-", " ").strip()
+            # Do not use non-commercial or no-derivatives licenses.
+            if "nc" in normalized.split() or "nd" in normalized.split():
+                continue
+            if not (
+                normalized.startswith("cc0")
+                or normalized.startswith("cc zero")
+                or normalized.startswith("cc by")
+                or "public domain" in normalized
+            ):
+                continue
+            url = info.get("url")
+            if url:
+                results.append({
+                    "title": title,
+                    "url": url,
+                    "description_url": info.get("descriptionurl", ""),
+                    "license": license_name,
+                    "license_url": plain(meta.get("LicenseUrl")),
+                    "artist": plain(meta.get("Artist")),
+                    "credit": plain(meta.get("Credit")),
+                })
+        if results:
+            break
+        time.sleep(0.2)
     return results
 
 def load_font(size: int) -> ImageFont.ImageFont:
@@ -138,7 +164,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     used: set[str] = set()
     manifest: dict[str, Any] = {"generated_by": "tools/build_photo_pack.py", "style": "noir, cool blue shadows, warm amber practical lights", "aspect_ratio": "16:9", "watermark": BOT_HANDLE, "assets": {}}
-    tasks = [(f"categories/{key}.jpg", title, query) for key, (title, query) in CATEGORIES.items()]
+    tasks = [("main_cover.jpg", "Главный экран", "noir detective office dark desk lamp cinematic interior")]\n    tasks += [(f"categories/{key}.jpg", title, query) for key, (title, query) in CATEGORIES.items()]
     tasks += [(f"locations/{key}.jpg", title, query) for key, (title, query) in LOCATIONS.items()]
 
     for index, (relative, title, query) in enumerate(tasks, 1):
