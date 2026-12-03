@@ -18,8 +18,8 @@ jobs:
       BOT_USERNAME: "spy_bot"
       BOT_NAME: "Spy Bot CI"
       OWNER_ID: "1"
-      ENVIRONMENT: "test"
-      DATABASE_PATH: ":memory:"
+      ENVIRONMENT: "production"
+      DATABASE_PATH: "/tmp/spy_bot_ci.sqlite"
       LOG_FILE: "/tmp/spy_bot_ci.log"
     steps:
       - uses: actions/checkout@v5
@@ -78,4 +78,31 @@ jobs:
           assert routers, "No handlers registered"
           assert any(router.name == "start" for router in routers), "Start router is missing"
           print(f"OK registered {len(routers)} routers")
+
+      - name: Run full startup initialization against temporary SQLite
+        run: |
+          python - <<'PY'
+          import asyncio
+          from database.connection import init_db, close_db
+          from database.permissions import initialize_permissions
+          from database.achievements import initialize_achievements
+          from services.data_loader import load_all_game_data
+          from services.cards import initialize_cards
+
+          async def main():
+              initialized = False
+              try:
+                  await init_db()
+                  initialized = True
+                  await initialize_permissions()
+                  data = load_all_game_data()
+                  await initialize_achievements(data["achievements"])
+                  inserted = await initialize_cards()
+                  print(f"OK database, permissions, achievements, cards ({inserted})")
+              finally:
+                  if initialized:
+                      await close_db()
+
+          asyncio.run(main())
+          PY
           PY
