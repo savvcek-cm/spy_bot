@@ -144,7 +144,7 @@ async def receive_spy_guess(
         if result.get("correct"):
             await clear_game_timer(game["id"])
             await message.answer(
-                "🎯 <b>Ты угадал локацию!</b>\\n\\nШпионы получают победу!",
+                "🎯 <b>Ты угадал локацию!</b>\n\nШпионы получают победу!",
                 parse_mode="HTML",
             )
             for player in await game_db.get_game_players(game["id"]):
@@ -161,7 +161,7 @@ async def receive_spy_guess(
             if remaining is None:
                 remaining = "?"
             await message.answer(
-                "❌ Неверная локация.\\n\\n"
+                "❌ Неверная локация.\n\n"
                 f"Осталось попыток: <b>{remaining}</b>",
                 parse_mode="HTML",
             )
@@ -220,13 +220,13 @@ async def show_game_status(callback: CallbackQuery):
         role = "🕵️ Шпион" if state["role"] == "spy" else "🟢 Мирный житель"
         location = state.get("location")
         text = (
-            "🎮 <b>Твоя игра</b>\\n\\n"
-            f"Роль: <b>{role}</b>\\n"
-            f"Статус: <b>{state['status']}</b>\\n"
-            f"Этап: <b>{state['phase']}</b>\\n"
+            "🎮 <b>Твоя игра</b>\n\n"
+            f"Роль: <b>{role}</b>\n"
+            f"Статус: <b>{state['status']}</b>\n"
+            f"Этап: <b>{state['phase']}</b>\n"
         )
         if location:
-            text += f"Локация: <b>{location}</b>\\n"
+            text += f"Локация: <b>{location}</b>\n"
         await callback.message.answer(text, parse_mode="HTML")
         await callback.answer()
     except Exception:
@@ -237,8 +237,8 @@ async def show_game_status(callback: CallbackQuery):
 @router.callback_query(F.data == "game:rules")
 async def show_game_rules(callback: CallbackQuery):
     await callback.message.answer(
-        "❓ <b>Правила</b>\\n\\n"
-        "Мирные жители знают локацию, шпион — нет.\\n"
+        "❓ <b>Правила</b>\n\n"
+        "Мирные жители знают локацию, шпион — нет.\n"
         "Общайтесь и задавайте вопросы, не называя место напрямую. "
         "Во время голосования выберите подозреваемого или пропустите голос. "
         "На отдельном этапе шпион может попытаться угадать локацию.",
