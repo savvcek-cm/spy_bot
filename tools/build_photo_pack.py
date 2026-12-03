@@ -82,7 +82,7 @@ def commons_candidates(query: str) -> list[dict[str, Any]]:
         params = {
             "action": "query", "format": "json", "generator": "search",
             "gsrsearch": search, "gsrnamespace": 6,
-            "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1800,
+            "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|mime|extmetadata", "iiurlwidth": 1800,
         }
         response = requests.get(API, params=params, headers=HEADERS, timeout=45)
         response.raise_for_status()
