@@ -146,6 +146,6 @@ def game_host_controls_keyboard(game_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="🗳 Начать голосование", callback_data=f"game:host:voting:{game_id}")
     builder.button(text="🕵️ Дать шпиону шанс угадать", callback_data=f"game:host:guess:{game_id}")
-    builder.button(text="🏁 Завершить игру", callback_data=f"game:host:finish:{game_id}")
+    builder.button(text="🛑 Отменить игру", callback_data=f"game:host:cancel:{game_id}")
     builder.adjust(1)
     return builder.as_markup()
