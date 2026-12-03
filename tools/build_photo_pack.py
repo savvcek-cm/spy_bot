@@ -164,7 +164,8 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     used: set[str] = set()
     manifest: dict[str, Any] = {"generated_by": "tools/build_photo_pack.py", "style": "noir, cool blue shadows, warm amber practical lights", "aspect_ratio": "16:9", "watermark": BOT_HANDLE, "assets": {}}
-    tasks = [("main_cover.jpg", "Главный экран", "noir detective office dark desk lamp cinematic interior")]\n    tasks += [(f"categories/{key}.jpg", title, query) for key, (title, query) in CATEGORIES.items()]
+    tasks = [("main_cover.jpg", "Главный экран", "noir detective office dark desk lamp cinematic interior")]
+    tasks += [(f"categories/{key}.jpg", title, query) for key, (title, query) in CATEGORIES.items()]
     tasks += [(f"locations/{key}.jpg", title, query) for key, (title, query) in LOCATIONS.items()]
 
     for index, (relative, title, query) in enumerate(tasks, 1):
