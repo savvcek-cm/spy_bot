@@ -173,3 +173,6 @@ jobs:
 
           asyncio.run(main())
           PY
+
+      - name: Run unit and gameplay regression tests
+        run: python -m unittest discover -s tests -v
