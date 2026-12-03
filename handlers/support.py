@@ -122,7 +122,7 @@ async def _notify_support_staff(bot, ticket_id: int) -> None:
                     staff_id,
                     "🎫 <b>Новое обращение в поддержку</b>\n\n"
                     f"Номер: <b>#{ticket_id}</b>\n"
-                    f"Тема: {ticket['subject']}\n"
+                    f"Тема: {escape(str(ticket['subject']))}\n"
                     f"Игрок: <code>{ticket['user_id']}</code>\n"
                     "Открой /admin → Поддержка.",
                     parse_mode="HTML",
