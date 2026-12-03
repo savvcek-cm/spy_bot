@@ -51,6 +51,8 @@ async def create_room(
     min_players: int = 3,
     game_mode: str = "classic",
     settings: dict[str, Any] | None = None,
+    chat_id: int | None = None,
+    topic_id: int | None = None,
 ) -> dict[str, Any]:
     _validate_user_id(owner_id)
     _validate_room_limits(min_players, max_players)
@@ -80,9 +82,11 @@ async def create_room(
                     max_players,
                     min_players,
                     game_mode,
-                    settings
+                    settings,
+                    chat_id,
+                    topic_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     room_code,
@@ -96,6 +100,8 @@ async def create_room(
                         settings or {},
                         ensure_ascii=False,
                     ),
+                    chat_id,
+                    topic_id,
                 ),
             )
 
@@ -1107,5 +1113,23 @@ async def cancel_game(game_id: int) -> bool:
             (_now(), game_id),
         )
 
+    await db.commit()
+    return cursor.rowcount > 0
+
+
+
+async def advance_game_round(game_id: int) -> bool:
+    """Увеличивает номер раунда после завершённого голосования."""
+    db = await get_connection()
+    cursor = await db.execute(
+        """
+        UPDATE games
+        SET current_round = current_round + 1
+        WHERE id = ?
+          AND status = 'started'
+          AND phase = 'questions'
+        """,
+        (game_id,),
+    )
     await db.commit()
     return cursor.rowcount > 0

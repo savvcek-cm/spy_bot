@@ -16,6 +16,8 @@ from services.game_manager import (
     get_game_manager,
 )
 from states.game_states import PrivateGameStates
+from services.game_timers import schedule_game_timer, clear_game_timer
+from config import DEFAULT_ROUND_TIME
 from utils.validators import validate_text
 
 router = Router(name="private_game")
@@ -86,7 +88,7 @@ async def leave_game(callback: CallbackQuery):
         )
 
 
-@router.callback_query(F.data == "game:guess")
+@router.callback_query(F.data.regexp(r"^game:guess:\d+$"))
 async def begin_spy_guess(
     callback: CallbackQuery,
     state: FSMContext,
@@ -140,22 +142,41 @@ async def receive_spy_guess(
         await state.clear()
 
         if result.get("correct"):
+            await clear_game_timer(game["id"])
             await message.answer(
-                "🎯 <b>Ты угадал локацию!</b>\n\n"
-                "Шпионы получают победу!",
+                "🎯 <b>Ты угадал локацию!</b>\\n\\nШпионы получают победу!",
                 parse_mode="HTML",
             )
+            for player in await game_db.get_game_players(game["id"]):
+                try:
+                    await message.bot.send_message(
+                        player["user_id"],
+                        "🏆 <b>Игра завершена!</b> Шпион угадал локацию. Победили шпионы.",
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    logger.warning("Не удалось уведомить игрока %s о победе шпионов", player["user_id"])
         else:
             remaining = result.get("attempts_remaining", result.get("attempts_left"))
-
             if remaining is None:
                 remaining = "?"
-
             await message.answer(
-                "❌ Неверная локация.\n\n"
+                "❌ Неверная локация.\\n\\n"
                 f"Осталось попыток: <b>{remaining}</b>",
                 parse_mode="HTML",
             )
+            if remaining == 0:
+                await clear_game_timer(game["id"])
+                await schedule_game_timer(message.bot, game["id"], "discussion", DEFAULT_ROUND_TIME)
+                for player in await game_db.get_game_players(game["id"]):
+                    try:
+                        await message.bot.send_message(
+                            player["user_id"],
+                            "💬 Шпион не угадал локацию. Обсуждение продолжается — организатор может открыть новое голосование.",
+                            parse_mode="HTML",
+                        )
+                    except Exception:
+                        logger.warning("Не удалось уведомить игрока %s о продолжении", player["user_id"])
 
     except GameManagerError as error:
         await message.answer(f"⚠️ {error}")
@@ -182,6 +203,46 @@ async def cancel_spy_guess(
 
     await callback.message.edit_text(
         "Ввод локации отменён."
+    )
+    await callback.answer()
+
+
+
+@router.callback_query(F.data.regexp(r"^game:status:\d+$"))
+async def show_game_status(callback: CallbackQuery):
+    try:
+        game_id = int(callback.data.rsplit(":", 1)[1])
+        manager = get_game_manager()
+        state = await manager.get_game_state_for_player(callback.from_user.id)
+        if not state or state["game_id"] != game_id:
+            await callback.answer("Активная игра не найдена.", show_alert=True)
+            return
+        role = "🕵️ Шпион" if state["role"] == "spy" else "🟢 Мирный житель"
+        location = state.get("location")
+        text = (
+            "🎮 <b>Твоя игра</b>\\n\\n"
+            f"Роль: <b>{role}</b>\\n"
+            f"Статус: <b>{state['status']}</b>\\n"
+            f"Этап: <b>{state['phase']}</b>\\n"
+        )
+        if location:
+            text += f"Локация: <b>{location}</b>\\n"
+        await callback.message.answer(text, parse_mode="HTML")
+        await callback.answer()
+    except Exception:
+        logger.exception("Не удалось показать состояние игры")
+        await callback.answer("Не удалось получить состояние.", show_alert=True)
+
+
+@router.callback_query(F.data == "game:rules")
+async def show_game_rules(callback: CallbackQuery):
+    await callback.message.answer(
+        "❓ <b>Правила</b>\\n\\n"
+        "Мирные жители знают локацию, шпион — нет.\\n"
+        "Общайтесь и задавайте вопросы, не называя место напрямую. "
+        "Во время голосования выберите подозреваемого или пропустите голос. "
+        "На отдельном этапе шпион может попытаться угадать локацию.",
+        parse_mode="HTML",
     )
     await callback.answer()
 
