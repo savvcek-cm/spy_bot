@@ -463,3 +463,25 @@ async def reject_payment(
     except Exception:
         await db.rollback()
         raise
+
+
+
+async def get_payment_evidence(payment_id: int) -> str | None:
+    """Return the latest submitted evidence payload for staff review."""
+    if payment_id <= 0:
+        return None
+    db = await get_connection()
+    async with db.execute(
+        """
+        SELECT evidence_reference
+        FROM payment_verifications
+        WHERE payment_id = ?
+          AND verification_status = 'needs_review'
+          AND evidence_reference IS NOT NULL
+        ORDER BY id DESC
+        LIMIT 1
+        """,
+        (payment_id,),
+    ) as cursor:
+        row = await cursor.fetchone()
+    return str(row["evidence_reference"]) if row else None
