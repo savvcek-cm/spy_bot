@@ -97,7 +97,7 @@ async def _animate_lobby(
                     or player["username"]
                     or f"Игрок {player['user_id']}"
                 )
-                status = "🟢" if player.get("is_ready") else "◌"
+                status = "🟢" if player["is_ready"] else "◌"
                 crown = "  ♛" if int(player["user_id"]) == int(room["owner_id"]) else ""
                 lines.append(f"{status} {player_name(str(nickname))}{crown}")
 
