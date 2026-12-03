@@ -1,11 +1,13 @@
 import asyncio
 import logging
+import sys
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError
 
-from config import BOT_TOKEN, validate_config
+from config import BOT_TOKEN, BOT_USERNAME, validate_config
 from database.connection import init_db, close_db
 from database.permissions import initialize_permissions
 from database.achievements import initialize_achievements
@@ -15,55 +17,113 @@ from services.logging_service import setup_logging
 from services.cards import initialize_cards
 
 
-async def main():
+def configure_runtime_logging() -> None:
+    """Ensure startup and aiogram errors are visible in Railway runtime logs."""
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+
+    if not any(
+        isinstance(handler, logging.StreamHandler)
+        and getattr(handler, "stream", None) is sys.stderr
+        for handler in root.handlers
+    ):
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(
+            logging.Formatter(
+                "%(asctime)s | %(levelname)s | %(name)s | %(message)s"
+            )
+        )
+        root.addHandler(handler)
+
+    logging.getLogger("aiogram").setLevel(logging.INFO)
+
+
+async def main() -> None:
     setup_logging()
+    configure_runtime_logging()
     logger = logging.getLogger("spy_bot")
 
+    logger.info("Starting Spy Bot runtime diagnostics")
     validate_config()
 
     bot = Bot(
         token=BOT_TOKEN,
-        default=DefaultBotProperties(
-            parse_mode=ParseMode.HTML
-        ),
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-
-    dispatcher = Dispatcher()
-
-    for router in get_routers():
-        dispatcher.include_router(router)
 
     database_initialized = False
 
     try:
-        logger.info("Инициализация базы данных...")
+        # Validate the actual Telegram credential before initializing the app.
+        # The token itself is never logged.
+        try:
+            me = await bot.get_me()
+        except TelegramAPIError:
+            logger.exception(
+                "Telegram authentication/API check failed. "
+                "Check BOT_TOKEN in Railway Variables."
+            )
+            raise
 
+        actual_username = (me.username or "").lstrip("@")
+        configured_username = BOT_USERNAME.lstrip("@")
+
+        logger.info(
+            "Telegram authentication successful: bot_id=%s username=@%s",
+            me.id,
+            actual_username or "not-set",
+        )
+
+        if configured_username and actual_username.lower() != configured_username.lower():
+            logger.warning(
+                "BOT_USERNAME mismatch: configured=@%s, Telegram returned=@%s. "
+                "Using the actual Telegram bot identity.",
+                configured_username,
+                actual_username or "not-set",
+            )
+
+        dispatcher = Dispatcher()
+
+        routers = get_routers()
+        if not routers:
+            raise RuntimeError("No Telegram routers are registered")
+
+        for router in routers:
+            dispatcher.include_router(router)
+
+        logger.info(
+            "Registered %s routers; updates=%s",
+            len(routers),
+            dispatcher.resolve_used_update_types(),
+        )
+
+        logger.info("Initializing database...")
         await init_db()
         database_initialized = True
 
         await initialize_permissions()
 
         game_data = load_all_game_data()
-        await initialize_achievements(
-            game_data["achievements"]
-        )
+        await initialize_achievements(game_data["achievements"])
 
         inserted_cards = await initialize_cards()
-        logger.info(
-            "Карточки магазина добавлены: %s",
-            inserted_cards,
-        )
+        logger.info("Shop cards initialized: %s", inserted_cards)
+        logger.info("Database and game data initialized successfully")
 
-        logger.info("Игровые данные загружены.")
-        logger.info("Spy Bot запускается...")
+        logger.info(
+            "Starting Telegram polling for @%s (bot_id=%s)",
+            actual_username or "unknown",
+            me.id,
+        )
 
         await dispatcher.start_polling(
             bot,
             allowed_updates=dispatcher.resolve_used_update_types(),
+            drop_pending_updates=False,
         )
 
     except Exception:
-        logger.exception("Ошибка во время работы бота.")
+        logger.exception("Fatal error in Spy Bot runtime")
         raise
 
     finally:
@@ -72,11 +132,11 @@ async def main():
         if database_initialized:
             await close_db()
 
-        logger.info("Spy Bot остановлен.")
+        logger.info("Spy Bot runtime stopped")
 
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        logging.info("Работа бота остановлена.")
+        logging.getLogger("spy_bot").info("Shutdown requested")
