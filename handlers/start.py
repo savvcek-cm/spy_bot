@@ -1,29 +1,30 @@
 """
 Стартовые команды и приветствие Spy Bot.
+Главное меню в личном чате отправляется фотокарточкой.
 """
 
 import logging
+from pathlib import Path
 
 from aiogram import Router
-from aiogram.filters import CommandStart, Command
-from aiogram.types import Message
 from aiogram.enums import ChatType
-from keyboards.group_game import play_menu_keyboard
+from aiogram.filters import Command, CommandStart
+from aiogram.types import FSInputFile, Message
 
 from database.users import register_user
+from keyboards.group_game import play_menu_keyboard
 from keyboards.main_menu import main_menu_keyboard
 from utils.texts import BOT_WELCOME
 
 router = Router(name="start")
 logger = logging.getLogger(__name__)
+MAIN_MENU_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "images" / "main_cover.webp"
 
 
 @router.message(CommandStart())
-async def start_handler(message: Message):
+async def start_handler(message: Message) -> None:
     """Регистрирует пользователя и показывает главное меню."""
-
     user = message.from_user
-
     if user is None:
         return
 
@@ -32,40 +33,46 @@ async def start_handler(message: Message):
 
         if message.chat.type in {ChatType.GROUP, ChatType.SUPERGROUP}:
             await message.answer(
-                "🕵️ <b>Spy Bot в групповом чате</b>\\n\\n"
-                "Здесь можно создавать публичные комнаты, "
-                "собирать игроков и запускать игры.\\n\\n"
+                "🕵️ <b>Spy Bot в групповом чате</b>\n\n"
+                "Здесь можно создавать публичные комнаты, собирать игроков и запускать игры.\n\n"
                 "Выбери действие:",
                 reply_markup=play_menu_keyboard(),
                 parse_mode="HTML",
             )
             return
 
-        await message.answer(
-            BOT_WELCOME + "\\n\\n"
-            "🎮 <b>Важно:</b> создавать комнаты и играть можно "
-            "только в групповом чате, куда добавлен Spy Bot. "
-            "Добавь бота в группу и отправь там /start.",
-            reply_markup=main_menu_keyboard(user.id),
-            parse_mode="HTML",
+        caption = (
+            "🕵️ <b>Spy Bot</b>\n\n"
+            "Выбери действие:\n\n"
+            "🎮 Создавай комнаты и играй с друзьями в групповом чате."
         )
+        keyboard = main_menu_keyboard(user.id)
+
+        if MAIN_MENU_IMAGE.is_file():
+            await message.answer_photo(
+                photo=FSInputFile(MAIN_MENU_IMAGE),
+                caption=caption,
+                reply_markup=keyboard,
+                parse_mode="HTML",
+            )
+        else:
+            logger.error("Main menu cover is missing: %s", MAIN_MENU_IMAGE)
+            await message.answer(
+                caption + "\n\n" + BOT_WELCOME,
+                reply_markup=keyboard,
+                parse_mode="HTML",
+            )
 
     except Exception:
-        logger.exception(
-            "Ошибка при обработке /start для user_id=%s",
-            user.id,
-        )
-
+        logger.exception("Ошибка при обработке /start для user_id=%s", user.id)
         await message.answer(
-            "⚠️ Не удалось открыть главное меню. "
-            "Попробуй ещё раз немного позже."
+            "⚠️ Не удалось открыть главное меню. Попробуй ещё раз немного позже."
         )
-
 
 
 @router.message(Command("admin"))
-async def admin_command_handler(message: Message):
-    """Открывает административную панель владельцу и сотрудникам с доступом."""
+async def admin_command_handler(message: Message) -> None:
+    """Открывает административную панель пользователю с соответствующими правами."""
     user = message.from_user
     if user is None:
         return
@@ -78,23 +85,26 @@ async def admin_command_handler(message: Message):
         return
 
     await message.answer(
-        "🛡 <b>Административная панель</b>\\n\\nВыбери нужный раздел.",
+        "🛡 <b>Административная панель</b>\n\nВыбери нужный раздел.",
         reply_markup=admin_main_keyboard(),
         parse_mode="HTML",
     )
 
-@router.message(Command("help"))
-async def help_handler(message: Message):
-    """Показывает краткую справку."""
 
+@router.message(Command("help"))
+async def help_handler(message: Message) -> None:
+    """Показывает краткую справку."""
+    user_id = message.from_user.id if message.from_user else None
     await message.answer(
         "🕵️ <b>Spy Bot — игра в шпиона.</b>\n\n"
         "Используй кнопки главного меню, чтобы:\n"
-        "🎮 Начать игру\n"
-        "👤 Открыть профиль\n"
-        "🏆 Посмотреть рейтинг\n"
-        "🛍 Заглянуть в магазин\n"
-        "🆘 Обратиться в поддержку",
-        reply_markup=main_menu_keyboard(message.from_user.id if message.from_user else None),
+        "◇ Начать игру\n"
+        "◉ Открыть профиль\n"
+        "◆ Посмотреть рейтинг\n"
+        "▣ Открыть коллекцию\n"
+        "◇ Заглянуть в магазин\n"
+        "✧ Получить бонусы\n"
+        "▤ Обратиться в поддержку",
+        reply_markup=main_menu_keyboard(user_id),
         parse_mode="HTML",
     )
