@@ -6,7 +6,8 @@ import logging
 from aiogram import F, Router
 from aiogram.types import CallbackQuery
 
-from keyboards.private_game import players_keyboard, vote_confirmation_keyboard
+from keyboards.private_game import players_keyboard, vote_confirmation_keyboard, game_result_keyboard
+from database import games as game_db
 from services.game_manager import GameManagerError, get_game_manager
 
 router = Router(name="voting")
@@ -112,6 +113,21 @@ async def _submit(callback: CallbackQuery, game_id: int, target_id: int | None, 
                 if winner:
                     message += "\n🏆 Победили " + ("шпионы" if winner == "spies" else "мирные жители") + "!"
             await callback.message.edit_text(message)
+            game_state = await manager.get_game_state(game_id)
+            finished = game_state.get("status") == "finished"
+            if finished:
+                winner_text = "шпионы" if game_state.get("winner") == "spies" else "мирные жители"
+                message += f"\\n🏆 Победили {winner_text}!"
+            for player in await game_db.get_game_players(game_id):
+                try:
+                    await callback.bot.send_message(
+                        player["user_id"],
+                        message,
+                        reply_markup=game_result_keyboard(game_id, can_play_again=False) if finished else None,
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    logger.warning("Не удалось разослать результат голосования user_id=%s", player["user_id"])
         else:
             await callback.message.edit_text(
                 "✅ Твой голос принят.\n\nОжидаем остальных игроков."
