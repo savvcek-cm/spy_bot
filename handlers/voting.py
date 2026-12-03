@@ -8,6 +8,8 @@ from aiogram.types import CallbackQuery
 
 from keyboards.private_game import players_keyboard, vote_confirmation_keyboard, game_result_keyboard
 from database import games as game_db
+from services.game_timers import schedule_game_timer, clear_game_timer
+from config import DEFAULT_ROUND_TIME
 from services.game_manager import GameManagerError, get_game_manager
 
 router = Router(name="voting")
@@ -115,6 +117,10 @@ async def _submit(callback: CallbackQuery, game_id: int, target_id: int | None, 
             await callback.message.edit_text(message)
             game_state = await manager.get_game_state(game_id)
             finished = game_state.get("status") == "finished"
+            if finished:
+                await clear_game_timer(game_id)
+            elif game_state.get("status") == "started" and game_state.get("phase") == "questions":
+                await schedule_game_timer(callback.bot, game_id, "discussion", DEFAULT_ROUND_TIME)
             for player in await game_db.get_game_players(game_id):
                 try:
                     await callback.bot.send_message(
