@@ -2,7 +2,7 @@ name: Spy Bot CI
 
 on:
   push:
-    branches: [main, rebuild/full-gameplay-admin-media, rebuild/release-candidate]
+    branches: [main, rebuild/full-gameplay-admin-media, rebuild/release-candidate, design/monochrome-menus-photo-pack]
   pull_request:
     branches: [main]
   workflow_dispatch:

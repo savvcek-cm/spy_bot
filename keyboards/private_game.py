@@ -15,22 +15,22 @@ def game_main_keyboard(
 
     if can_vote:
         builder.button(
-            text="🗳 Голосовать",
+            text="▤ Голосовать",
             callback_data=f"game:vote:{game_id}",
         )
 
     if can_guess:
         builder.button(
-            text="🕵️ Угадать локацию",
+            text="⌕ Угадать локацию",
             callback_data=f"game:guess:{game_id}",
         )
 
     builder.button(
-        text="📋 Состояние игры",
+        text="≡ Состояние игры",
         callback_data=f"game:status:{game_id}",
     )
     builder.button(
-        text="❓ Правила",
+        text="◇ Правила",
         callback_data="game:rules",
     )
 
@@ -63,18 +63,18 @@ def players_keyboard(
         )
 
         builder.button(
-            text=f"👤 {nickname}",
+            text=f"◉ {nickname}",
             callback_data=f"game:{action}:{game_id}:{user_id}",
         )
 
     if action == "vote":
         builder.button(
-            text="⏭ Пропустить голосование",
+            text="→ Пропустить голосование",
             callback_data=f"game:skip:{game_id}",
         )
 
     builder.button(
-        text="⬅️ Назад",
+        text="← Назад",
         callback_data=f"game:status:{game_id}",
     )
 
@@ -91,11 +91,11 @@ def vote_confirmation_keyboard(
     target = target_user_id if target_user_id is not None else "skip"
 
     builder.button(
-        text="✅ Подтвердить голос",
+        text="✓ Подтвердить голос",
         callback_data=f"game:vote_confirm:{game_id}:{target}",
     )
     builder.button(
-        text="⬅️ Изменить выбор",
+        text="← Изменить выбор",
         callback_data=f"game:vote:{game_id}",
     )
 
@@ -109,11 +109,11 @@ def spy_guess_confirmation_keyboard(
     builder = InlineKeyboardBuilder()
 
     builder.button(
-        text="✅ Подтвердить",
+        text="✓ Подтвердить",
         callback_data=f"game:guess_confirm:{game_id}",
     )
     builder.button(
-        text="⬅️ Изменить ответ",
+        text="← Изменить ответ",
         callback_data=f"game:guess:{game_id}",
     )
 
@@ -129,16 +129,16 @@ def game_result_keyboard(
 
     if can_play_again:
         builder.button(
-            text="🔄 Сыграть ещё раз",
+            text="↻ Сыграть ещё раз",
             callback_data=f"game:rematch:{game_id}",
         )
 
     builder.button(
-        text="📊 Моя статистика",
+        text="▤ Моя статистика",
         callback_data="menu:profile",
     )
     builder.button(
-        text="🏠 Главное меню",
+        text="← Главное меню",
         callback_data="menu:home",
     )
 

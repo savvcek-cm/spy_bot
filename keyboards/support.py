@@ -10,19 +10,19 @@ def support_main_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     builder.button(
-        text="🎫 Создать обращение",
+        text="＋ Создать обращение",
         callback_data="support:create",
     )
     builder.button(
-        text="📂 Мои обращения",
+        text="▤ Мои обращения",
         callback_data="support:my_tickets",
     )
     builder.button(
-        text="📖 Частые вопросы",
+        text="≡ Частые вопросы",
         callback_data="support:faq",
     )
     builder.button(
-        text="⬅️ Главное меню",
+        text="← Главное меню",
         callback_data="menu:home",
     )
 
@@ -34,13 +34,13 @@ def support_categories_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     categories = [
-        ("💳 Оплата", "payment"),
-        ("🛒 Покупка", "purchase"),
-        ("🐞 Ошибка", "bug"),
-        ("⚠️ Жалоба", "complaint"),
-        ("👤 Аккаунт", "account"),
-        ("❓ Вопрос", "question"),
-        ("📦 Другое", "other"),
+        ("◇ Оплата", "payment"),
+        ("＋ Покупка", "purchase"),
+        ("⌁ Ошибка", "bug"),
+        ("! Жалоба", "complaint"),
+        ("◉ Аккаунт", "account"),
+        ("◇ Вопрос", "question"),
+        ("▣ Другое", "other"),
     ]
 
     for title, category in categories:
@@ -50,7 +50,7 @@ def support_categories_keyboard() -> InlineKeyboardMarkup:
         )
 
     builder.button(
-        text="❌ Отмена",
+        text="× Отмена",
         callback_data="support:cancel",
     )
 
@@ -66,16 +66,16 @@ def ticket_actions_keyboard(
 
     if status not in {"resolved", "closed"}:
         builder.button(
-            text="✉️ Ответить",
+            text="✉ Ответить",
             callback_data=f"support:reply:{ticket_id}",
         )
         builder.button(
-            text="🔒 Закрыть обращение",
+            text="× Закрыть обращение",
             callback_data=f"support:close:{ticket_id}",
         )
 
     builder.button(
-        text="📜 История обращения",
+        text="≡ История обращения",
         callback_data=f"support:history:{ticket_id}",
     )
     builder.button(
@@ -112,7 +112,7 @@ def ticket_list_keyboard(
         )
 
     builder.button(
-        text="⬅️ Назад",
+        text="← Назад",
         callback_data="menu:support",
     )
 

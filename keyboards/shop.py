@@ -10,27 +10,27 @@ def shop_main_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     builder.button(
-        text="🃏 Карточки и способности",
+        text="▧ Карточки и способности",
         callback_data="shop:cards",
     )
     builder.button(
-        text="🪙 Купить шпины",
+        text="◇ Купить шпины",
         callback_data="shop:buy_spins",
     )
     builder.button(
-        text="🎟 Активировать промокод",
+        text="✧ Активировать промокод",
         callback_data="shop:promo",
     )
     builder.button(
-        text="💰 Мой баланс",
+        text="◉ Мой баланс",
         callback_data="shop:balance",
     )
     builder.button(
-        text="👑 VIP — в разработке",
+        text="◇ VIP — в разработке",
         callback_data="shop:vip",
     )
     builder.button(
-        text="⬅️ Главное меню",
+        text="← Главное меню",
         callback_data="menu:home",
     )
 
@@ -49,12 +49,12 @@ def card_list_keyboard(
         price = int(card.get("price", 0))
 
         builder.button(
-            text=f"🃏 {name} · {price} шп.",
+            text=f"▧ {name} · {price} шп.",
             callback_data=f"shop:card:{card_id}",
         )
 
     builder.button(
-        text="⬅️ Назад",
+        text="← Назад",
         callback_data="menu:shop",
     )
 
@@ -68,11 +68,11 @@ def card_purchase_keyboard(
     builder = InlineKeyboardBuilder()
 
     builder.button(
-        text="🛒 Купить",
+        text="＋ Купить",
         callback_data=f"shop:buy_card:{card_id}",
     )
     builder.button(
-        text="⬅️ К карточкам",
+        text="← К карточкам",
         callback_data="shop:cards",
     )
 
@@ -87,11 +87,11 @@ def purchase_confirmation_keyboard(
     builder = InlineKeyboardBuilder()
 
     builder.button(
-        text="✅ Подтвердить покупку",
+        text="✓ Подтвердить покупку",
         callback_data=f"shop:confirm:{purchase_type}:{item_id}",
     )
     builder.button(
-        text="❌ Отмена",
+        text="× Отмена",
         callback_data="menu:shop",
     )
 
@@ -103,11 +103,11 @@ def promo_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     builder.button(
-        text="🎟 Ввести промокод",
+        text="✧ Ввести промокод",
         callback_data="shop:promo:enter",
     )
     builder.button(
-        text="⬅️ Назад",
+        text="← Назад",
         callback_data="menu:shop",
     )
 
@@ -119,11 +119,11 @@ def payment_method_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
 
     builder.button(
-        text="💳 Перевод",
+        text="◇ Перевод",
         callback_data="payment:method:transfer",
     )
     builder.button(
-        text="⬅️ Назад",
+        text="← Назад",
         callback_data="menu:shop",
     )
 

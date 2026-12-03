@@ -25,7 +25,7 @@ class BonusStates(StatesGroup):
 
 def _back_to_menu():
     builder = InlineKeyboardBuilder()
-    builder.button(text="⬅️ Главное меню", callback_data="menu:home")
+    builder.button(text="← Главное меню", callback_data="menu:home")
     return builder.as_markup()
 
 
@@ -34,7 +34,7 @@ async def return_to_home(callback: CallbackQuery, state: FSMContext):
     await state.clear()
     if callback.message.chat.type in {"group", "supergroup"}:
         await callback.message.edit_text(
-            "🕵️ <b>Spy Bot — игровой центр</b>\n\nВыбери действие:",
+            "◈ <b>SPY BOT — игровой центр</b>\n\nВыбери действие:",
             reply_markup=play_menu_keyboard(),
             parse_mode="HTML",
         )
@@ -50,7 +50,7 @@ async def return_to_home(callback: CallbackQuery, state: FSMContext):
 async def _show_leaderboard(callback: CallbackQuery, by_wins: bool = False):
     players = await (get_top_winners(10) if by_wins else get_leaderboard(10))
     if not players:
-        text = "🏆 <b>Рейтинг Spy Bot</b>\n\nПока нет игроков с результатами. Сыграй первую партию!"
+        text = "▤ <b>Рейтинг SPY BOT</b>\n\nПока нет игроков с результатами. Сыграй первую партию!"
     else:
         lines = []
         for index, stats in enumerate(players, 1):
@@ -65,9 +65,9 @@ async def _show_leaderboard(callback: CallbackQuery, by_wins: bool = False):
         text = "🏆 <b>Рейтинг Spy Bot</b>\n"
         text += f"<i>Топ-10 {title}</i>\n\n" + "\n".join(lines)
     builder = InlineKeyboardBuilder()
-    builder.button(text="⭐ По опыту", callback_data="leaderboard:xp")
-    builder.button(text="🎯 По победам", callback_data="leaderboard:wins")
-    builder.button(text="⬅️ Главное меню", callback_data="menu:home")
+    builder.button(text="▤ По опыту", callback_data="leaderboard:xp")
+    builder.button(text="◆ По победам", callback_data="leaderboard:wins")
+    builder.button(text="← Главное меню", callback_data="menu:home")
     builder.adjust(2, 1)
     await callback.message.edit_text(text, reply_markup=builder.as_markup(), parse_mode="HTML")
 
@@ -98,7 +98,7 @@ async def open_collection(callback: CallbackQuery):
         cards = await get_user_cards(callback.from_user.id)
         if cards:
             lines = [
-                f"▪️ <b>{card['title']}</b> × {card['quantity']}\n{card['description']}"
+                f"◇ <b>{card['title']}</b> × {card['quantity']}\n{card['description']}"
                 for card in cards
             ]
             body = "\n\n".join(lines)
@@ -106,10 +106,10 @@ async def open_collection(callback: CallbackQuery):
             body = "У тебя пока нет игровых карточек. Загляни в магазин, чтобы собрать коллекцию."
         builder = InlineKeyboardBuilder()
         builder.button(text="◇ Магазин", callback_data="menu:shop")
-        builder.button(text="⬅️ Главное меню", callback_data="menu:home")
+        builder.button(text="← Главное меню", callback_data="menu:home")
         builder.adjust(1)
         await callback.message.edit_text(
-            "▣ <b>Твоя коллекция</b>\n\n" + body,
+            "▧ <b>Твоя коллекция</b>\n\n" + body,
             reply_markup=builder.as_markup(),
             parse_mode="HTML",
         )
@@ -124,11 +124,11 @@ async def open_bonuses(callback: CallbackQuery):
     try:
         wallet = await get_wallet(callback.from_user.id)
         builder = InlineKeyboardBuilder()
-        builder.button(text="🎟 Активировать промокод", callback_data="bonus:activate")
-        builder.button(text="⬅️ Главное меню", callback_data="menu:home")
+        builder.button(text="✧ Активировать промокод", callback_data="bonus:activate")
+        builder.button(text="← Главное меню", callback_data="menu:home")
         builder.adjust(1)
         await callback.message.edit_text(
-            "✧ <b>Бонусы Spy Bot</b>\n\n"
+            "✧ <b>Бонусы SPY BOT</b>\n\n"
             f"Баланс: <b>{wallet['balance']} шпинов</b>\n\n"
             "Введи промокод, чтобы получить начисление.",
             reply_markup=builder.as_markup(),
