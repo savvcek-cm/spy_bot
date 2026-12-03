@@ -118,7 +118,7 @@ async def _show_room(
 @router.callback_query(F.data == "menu:play")
 async def open_play_menu(callback: CallbackQuery) -> None:
     await callback.message.edit_text(
-        "🎮 <b>Игровой центр</b>\n\nВыбери действие:",
+        panel("Игровой центр", "<b>Выбери действие:</b>"),
         reply_markup=play_menu_keyboard(),
         parse_mode="HTML",
     )
@@ -217,8 +217,7 @@ async def confirm_room_creation(
             owner_id=user_id,
             title=data["room_name"],
             max_players=data["max_players"],
-            chat_id=callback.message.chat.id,            topic_id=getattr(callback.message, "message_thread_id", None),
-        )
+            chat_id=callback.message.chat.id,            topic_id=getattr(callback.message, "message_thread_id", None),        )
 
         await state.clear()
         await callback.message.edit_text(
@@ -261,16 +260,14 @@ async def _show_public_rooms(
 
     if not rooms:
         await callback.message.edit_text(
-            "🌍 <b>Публичные комнаты</b>\n\n"
-            "Свободных комнат пока нет.",
+            panel("Публичные комнаты", "Свободных комнат пока нет."),
             reply_markup=play_menu_keyboard(),
             parse_mode="HTML",
         )
         return
 
     await callback.message.edit_text(
-        "🌍 <b>Публичные комнаты</b>\n\n"
-        "Нажми на комнату, чтобы присоединиться:",
+        panel("Публичные комнаты", "Нажми на комнату, чтобы присоединиться."),
         reply_markup=room_list_keyboard(rooms, page=page),
         parse_mode="HTML",
     )
@@ -430,14 +427,13 @@ async def begin_room_start(callback: CallbackQuery) -> None:
         data = load_categories()
         categories = data.get("categories", []) if isinstance(data, dict) else data
         await callback.message.edit_text(
-            "🗺 <b>Выбор локации</b>\n\nВыбери категорию:",
+            panel("Выбор локации", "Выбери категорию."),
             reply_markup=location_categories_keyboard(categories, room_id),
             parse_mode="HTML",
         )
         await callback.answer()
     except Exception:
         logger.exception("Ошибка подготовки запуска комнаты")        await _answer_error(callback, "Не удалось открыть выбор локации.")
-
 
 @router.callback_query(F.data.startswith("room:category:"))
 async def choose_location_category(callback: CallbackQuery) -> None:
@@ -457,7 +453,7 @@ async def choose_location_category(callback: CallbackQuery) -> None:
         categories = cat_data.get("categories", []) if isinstance(cat_data, dict) else cat_data        category = next((item for item in categories if item.get("category_id") == category_id), None)
         title = category.get("title", "Локации") if category else "Локации"
         await callback.message.edit_text(
-            f"📍 <b>{title}</b>\n\nВыбери место:",
+            panel(title, "Выбери место."),
             reply_markup=locations_keyboard(selected, room_id, category_id),
             parse_mode="HTML",
         )
@@ -657,8 +653,7 @@ async def host_cancel_game(callback: CallbackQuery) -> None:
         game = await _verify_game_host(callback, game_id)
         if game is None:            return
         await clear_game_timer(game_id)
-        await get_game_manager().cancel(game_id)
-        players = await game_db.get_game_players(game_id)
+        await get_game_manager().cancel(game_id)        players = await game_db.get_game_players(game_id)
         for player in players:            try:
                 await callback.bot.send_message(player["user_id"], "🛑 Игра отменена организатором.")
             except Exception:
