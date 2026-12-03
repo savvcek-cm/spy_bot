@@ -500,7 +500,7 @@ async def start_room_game(callback: CallbackQuery) -> None:
             room_id=room_id,
             location_id=location_id,
             location_name=location["name"],
-            spy_count=1,
+            spy_count=(2 if room["game_mode"] == "double_spy" and len(players) >= 5 else 1),
         )
         game_players = await game_db.get_game_players(game_id)
         for player in game_players:
