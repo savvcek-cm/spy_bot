@@ -114,7 +114,7 @@ async def admin_staff(callback: CallbackQuery) -> None:
             "SUPERADMIN не может назначать защищённые роли.",
         ])
         await callback.message.edit_text(
-            "\\n".join(lines),
+            "\n".join(lines),
             reply_markup=admin_back_keyboard(),
             parse_mode="HTML",
         )
@@ -186,7 +186,7 @@ async def admin_support(callback: CallbackQuery) -> None:
                 subject = escape(str(ticket["subject"] or "Без темы"))
                 status = escape(str(ticket["status"]))
                 lines.append(
-                    f"• <b>#{ticket['id']}</b> — {subject}\\n"
+                    f"• <b>#{ticket['id']}</b> — {subject}\n"
                     f"  Игрок: <code>{ticket['user_id']}</code> · {status}"
                 )
                 builder.button(
@@ -196,7 +196,7 @@ async def admin_support(callback: CallbackQuery) -> None:
         builder.button(text="⬅️ Назад", callback_data="admin:main")
         builder.adjust(1)
         await callback.message.edit_text(
-            "\\n".join(lines),
+            "\n".join(lines),
             reply_markup=builder.as_markup(),
             parse_mode="HTML",
         )
@@ -238,7 +238,7 @@ async def admin_ticket_view(callback: CallbackQuery) -> None:
         builder.button(text="⬅️ К обращениям", callback_data="admin:support")
         builder.adjust(1)
         await callback.message.edit_text(
-            "\\n".join(lines),
+            "\n".join(lines),
             reply_markup=builder.as_markup(),
             parse_mode="HTML",
         )
@@ -291,7 +291,7 @@ async def admin_ticket_reply_send(message: Message, state: FSMContext) -> None:
         )
         await message.bot.send_message(
             ticket["user_id"],
-            f"💬 <b>Ответ поддержки по обращению #{ticket_id}</b>\\n\\n{escape(text_value)}",
+            f"💬 <b>Ответ поддержки по обращению #{ticket_id}</b>\n\n{escape(text_value)}",
             parse_mode="HTML",
         )
         await state.clear()
