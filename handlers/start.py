@@ -32,13 +32,24 @@ async def start_handler(message: Message):
         await register_user(user)
 
         if message.chat.type in {ChatType.GROUP, ChatType.SUPERGROUP}:
-            await message.answer(
+            group_caption = (
                 "🕵️ <b>Spy Bot — игровой центр</b>\n\n"
                 "Создавай публичные комнаты, собирай игроков и начинай игру.\n\n"
-                "Выбери действие:",
-                reply_markup=play_menu_keyboard(),
-                parse_mode="HTML",
+                "Выбери действие:"
             )
+            if MAIN_MENU_IMAGE.is_file():
+                await message.answer_photo(
+                    photo=FSInputFile(MAIN_MENU_IMAGE),
+                    caption=group_caption,
+                    reply_markup=play_menu_keyboard(),
+                    parse_mode="HTML",
+                )
+            else:
+                await message.answer(
+                    group_caption,
+                    reply_markup=play_menu_keyboard(),
+                    parse_mode="HTML",
+                )
             return
 
         welcome_caption = (
