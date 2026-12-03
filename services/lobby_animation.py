@@ -60,19 +60,19 @@ async def _animate_lobby(
     key = (chat_id, message_id)
     loop = asyncio.get_running_loop()
     deadline = loop.time() + _ANIMATION_MAX_SECONDS
-    frame = 0
+    frame = 1
 
     try:
         while loop.time() < deadline:
             room = await game_db.get_room(room_id)
-            if room is None or room.get("status") != "waiting":
+            if room is None or room["status"] != "waiting":
                 return
 
             players = await game_db.get_room_players(room_id)
-            ready_count = sum(bool(player.get("is_ready")) for player in players)
+            ready_count = sum(bool(player["is_ready"]) for player in players)
             total = len(players)
             threshold = max(
-                int(room.get("min_players", 3)),
+                int(room["min_players"]),
                 (total * 70 + 99) // 100,
             )
             is_owner = int(room["owner_id"]) == viewer_id
@@ -92,9 +92,9 @@ async def _animate_lobby(
             ]
             for player in players:
                 nickname = (
-                    player.get("nickname")
-                    or player.get("display_name")
-                    or player.get("username")
+                    player["nickname"]
+                    or player["display_name"]
+                    or player["username"]
                     or f"Игрок {player['user_id']}"
                 )
                 status = "🟢" if player.get("is_ready") else "◌"
@@ -114,7 +114,7 @@ async def _animate_lobby(
             elif not is_member:
                 lines.extend(["", "Ты просматриваешь комнату, но ещё не вступил."])
 
-            title = str(room.get("title") or "Комната без названия")
+            title = str(room["title"] or "Комната без названия")
             text = panel(title, "\n".join(lines), frame=frame)
             try:
                 await bot.edit_message_text(
