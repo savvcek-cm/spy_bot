@@ -86,6 +86,7 @@ async def create_backup() -> Path:
             f"Не удалось создать резервную копию: {error}"
         ) from error
 
+
 async def restore_backup(
     backup_path: str | Path,
 ) -> bool:
