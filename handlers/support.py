@@ -131,6 +131,19 @@ async def _notify_support_staff(bot, ticket_id: int) -> None:
             logger.warning("Не удалось уведомить сотрудника поддержки %s", staff_id)
 
 
+@router.callback_query(F.data == "menu:support")
+async def open_support_from_menu(callback: CallbackQuery) -> None:
+    """Открывает поддержку из inline главного меню."""
+    await callback.message.edit_text(
+        "🆘 <b>Центр поддержки Spy Bot</b>\\n\\n"
+        "Здесь ты можешь обратиться к нашей команде.\\n"
+        "Выбери нужный раздел:",
+        reply_markup=support_keyboard(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
 @router.message(F.text == "🆘 Поддержка")
 async def support_menu(message: Message, state: FSMContext):
     await state.clear()
