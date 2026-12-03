@@ -224,7 +224,7 @@ class GameManager:
                     "result": None,
                 }
 
-            result = await self.resolve_voting(
+            result = await self._resolve_voting_locked(
                 game_id, round_number
             )
             return {
@@ -234,6 +234,15 @@ class GameManager:
             }
 
     async def resolve_voting(
+        self,
+        game_id: int,
+        round_number: int | None = None,
+    ) -> dict[str, Any]:
+        """Resolve a round under the same per-game lock as player votes."""
+        async with self._lock(game_id):
+            return await self._resolve_voting_locked(game_id, round_number)
+
+    async def _resolve_voting_locked(
         self,
         game_id: int,
         round_number: int | None = None,
