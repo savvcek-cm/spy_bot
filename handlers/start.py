@@ -41,13 +41,24 @@ async def start_handler(message: Message):
             )
             return
 
-        await message.answer(
+        welcome_caption = (
             BOT_WELCOME + "\n\n"
             "🎮 <b>Играть можно в групповом чате:</b> добавь туда @spyfol_bot "
-            "и открой игровой центр командой /start.",
-            reply_markup=main_menu_keyboard(user.id),
-            parse_mode="HTML",
+            "и открой игровой центр командой /start."
         )
+        if MAIN_MENU_IMAGE.is_file():
+            await message.answer_photo(
+                photo=FSInputFile(MAIN_MENU_IMAGE),
+                caption=welcome_caption,
+                reply_markup=main_menu_keyboard(user.id),
+                parse_mode="HTML",
+            )
+        else:
+            await message.answer(
+                welcome_caption,
+                reply_markup=main_menu_keyboard(user.id),
+                parse_mode="HTML",
+            )
     except Exception:
         logger.exception("Ошибка при обработке /start для user_id=%s", user.id)
         await message.answer("⚠️ Не удалось открыть главное меню. Попробуй ещё раз позже.")
