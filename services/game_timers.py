@@ -89,9 +89,34 @@ async def _wait_until_deadline(
             row = await cursor.fetchone()
         if row is None or row["timer_type"] != timer_type or row["deadline_at"] != deadline:
             return
-        await db.execute("DELETE FROM game_timers WHERE game_id = ?", (game_id,))
+        # Keep the durable timer row until its transition succeeds. If the
+        # handler fails, retry instead of silently losing the game deadline.
+        while True:
+            try:
+                await _handle_timeout(bot, game_id, timer_type)
+                break
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception(
+                    "Game timer transition failed; retrying: game_id=%s type=%s",
+                    game_id,
+                    timer_type,
+                )
+                await asyncio.sleep(15)
+
+        # A handler may have scheduled the next phase timer. Delete only the
+        # exact timer instance that fired, never the replacement row.
+        await db.execute(
+            """
+            DELETE FROM game_timers
+            WHERE game_id = ?
+              AND timer_type = ?
+              AND deadline_at = ?
+            """,
+            (game_id, timer_type, deadline),
+        )
         await db.commit()
-        await _handle_timeout(bot, game_id, timer_type)
     except asyncio.CancelledError:
         raise
     except Exception:
@@ -143,6 +168,11 @@ async def _handle_timeout(bot: Bot, game_id: int, timer_type: str) -> None:
     manager = get_game_manager()
 
     if timer_type == "discussion":
+        # Recover if the phase changed before the process failed while
+        # scheduling the voting timer.
+        if game["phase"] == "voting":
+            await schedule_game_timer(bot, game_id, "voting", DEFAULT_VOTING_TIME)
+            return
         if game["phase"] != "questions":
             return
         if await manager.start_voting(game_id):
@@ -157,6 +187,11 @@ async def _handle_timeout(bot: Bot, game_id: int, timer_type: str) -> None:
         return
 
     if timer_type == "voting":
+        # Recover if voting was resolved but scheduling the next discussion
+        # timer failed before the previous task completed.
+        if game["phase"] == "questions" and game["status"] == "started":
+            await schedule_game_timer(bot, game_id, "discussion", DEFAULT_ROUND_TIME)
+            return
         if game["phase"] != "voting":
             return
         round_number = int(game["current_round"] or 1)
@@ -190,6 +225,9 @@ async def _handle_timeout(bot: Bot, game_id: int, timer_type: str) -> None:
         return
 
     if timer_type == "guessing":
+        if game["phase"] == "questions" and game["status"] == "started":
+            await schedule_game_timer(bot, game_id, "discussion", DEFAULT_ROUND_TIME)
+            return
         if game["phase"] != "guessing":
             return
         await game_db.set_game_phase(game_id, "questions", "started")
