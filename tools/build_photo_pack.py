@@ -82,7 +82,7 @@ def commons_candidates(query: str) -> list[dict[str, Any]]:
         params = {
             "action": "query", "format": "json", "generator": "search",
             "gsrsearch": search, "gsrnamespace": 6,
-            "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|extmetadata",
+            "gsrlimit": 30, "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1800,
         }
         response = requests.get(API, params=params, headers=HEADERS, timeout=45)
         response.raise_for_status()
@@ -96,6 +96,8 @@ def commons_candidates(query: str) -> list[dict[str, Any]]:
             if not infos:
                 continue
             info = infos[0]
+            if not str(info.get("mime", "")).startswith("image/"):
+                continue
             meta = info.get("extmetadata", {})
             license_name = plain(meta.get("LicenseShortName"))
             normalized = license_name.lower().replace("-", " ").strip()
@@ -114,6 +116,7 @@ def commons_candidates(query: str) -> list[dict[str, Any]]:
                 results.append({
                     "title": title,
                     "url": url,
+                    "download_url": info.get("thumburl") or url,
                     "description_url": info.get("descriptionurl", ""),
                     "license": license_name,
                     "license_url": plain(meta.get("LicenseUrl")),
@@ -124,6 +127,27 @@ def commons_candidates(query: str) -> list[dict[str, Any]]:
             break
         time.sleep(0.2)
     return results
+
+def download_image(url: str) -> bytes:
+    # Wikimedia may rate-limit burst downloads; retry politely and use thumbnails.
+    from urllib.parse import urlsplit, urlunsplit
+    parts = urlsplit(url)
+    clean_url = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    last_error: Exception | None = None
+    for attempt in range(5):
+        try:
+            response = requests.get(clean_url, headers=HEADERS, timeout=90)
+            if response.status_code == 429 or response.status_code >= 500:
+                time.sleep(min(2 ** attempt, 20))
+                continue
+            response.raise_for_status()
+            return response.content
+        except requests.RequestException as exc:
+            last_error = exc
+            time.sleep(min(2 ** attempt, 20))
+    if last_error:
+        raise last_error
+    raise RuntimeError("Unable to download Wikimedia image")
 
 def load_font(size: int) -> ImageFont.ImageFont:
     candidates = [
@@ -181,11 +205,10 @@ def main() -> None:
                 break
         if not selected:
             raise RuntimeError(f"No unused commercially reusable Commons image found for {relative} ({query})")
-        response = requests.get(selected["url"], headers=HEADERS, timeout=90)
-        response.raise_for_status()
-        if len(response.content) < 12_000:
+        raw_image = download_image(selected.get("download_url") or selected["url"])
+        if len(raw_image) < 12_000:
             raise RuntimeError(f"Image unexpectedly small for {relative}")
-        processed = process_image(response.content, title)
+        processed = process_image(raw_image, title)
         processed.save(target, "JPEG", quality=84, optimize=True, progressive=True)
         used.add(selected["url"])
         manifest["assets"][relative] = {
