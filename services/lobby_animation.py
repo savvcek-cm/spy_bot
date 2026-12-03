@@ -121,12 +121,6 @@ async def _animate_lobby(
                     text=text,
                     chat_id=chat_id,
                     message_id=message_id,
-                    reply_markup=room_actions_keyboard(
-                        room_id=room_id,
-                        is_owner=is_owner,
-                        is_member=is_member,
-                        is_started=False,
-                    ),
                     parse_mode="HTML",
                 )
             except TelegramBadRequest as exc:
