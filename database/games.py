@@ -51,6 +51,7 @@ async def create_room(
     min_players: int = 3,
     game_mode: str = "classic",
     settings: dict[str, Any] | None = None,
+    chat_id: int | None = None,
 ) -> dict[str, Any]:
     _validate_user_id(owner_id)
     _validate_room_limits(min_players, max_players)
@@ -80,9 +81,10 @@ async def create_room(
                     max_players,
                     min_players,
                     game_mode,
-                    settings
+                    settings,
+                    chat_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     room_code,
@@ -96,6 +98,7 @@ async def create_room(
                         settings or {},
                         ensure_ascii=False,
                     ),
+                    chat_id,
                 ),
             )
 
