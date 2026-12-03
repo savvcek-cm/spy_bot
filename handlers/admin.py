@@ -20,6 +20,8 @@ from services.support import (
     add_ticket_message, assign_ticket, change_ticket_status,
 )
 from services.statistics import get_leaderboard
+from database.users import get_user_profile, set_user_blocked
+from services.audit import record_staff_action
 
 router = Router(name="admin")
 logger = logging.getLogger(__name__)
@@ -168,6 +170,121 @@ async def staff_revoke_command(message: Message) -> None:
     except Exception:
         logger.exception("Ошибка снятия роли")
         await message.answer("Не удалось снять роль.")
+
+
+
+@router.callback_query(F.data == "admin:players")
+async def admin_players(callback: CallbackQuery) -> None:
+    if not await check_permission(callback.from_user.id, "players.view"):
+        await deny_access(callback)
+        return
+    await callback.message.edit_text(
+        "👥 <b>Управление игроками</b>\\n\\n"
+        "Открой профиль по Telegram ID командой:\\n"
+        "<code>/player 123456789</code>",
+        reply_markup=admin_back_keyboard(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(Command("player"))
+async def admin_player_lookup(message: Message) -> None:
+    if not await check_permission(message.from_user.id, "players.view"):
+        await message.answer("⛔ Недостаточно прав.")
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer("Использование: /player TELEGRAM_ID")
+        return
+    user_id = int(parts[1])
+    profile = await get_user_profile(user_id)
+    if profile is None:
+        await message.answer("Игрок не найден.")
+        return
+    display = escape(str(profile["display_name"] or profile["first_name"] or "Без имени"))
+    nickname = escape(str(profile["nickname"] or "не задан"))
+    username = escape("@" + profile["username"]) if profile["username"] else "не указан"
+    lines = [
+        f"👤 <b>Игрок {user_id}</b>",
+        f"Имя: {display}",
+        f"Username: {username}",
+        f"Никнейм: {nickname}",
+        f"Регистрация: {escape(str(profile['registered_at']))}",
+        f"Заблокирован: {'да' if profile['is_blocked'] else 'нет'}",
+        f"Забанен: {'да' if profile['is_banned'] else 'нет'}",
+    ]
+    builder = InlineKeyboardBuilder()
+    if profile["is_blocked"]:
+        if await check_permission(message.from_user.id, "players.unblock"):
+            builder.button(text="🔓 Разблокировать", callback_data=f"admin:player:unblock:{user_id}")
+    elif await check_permission(message.from_user.id, "players.block"):
+        builder.button(text="🔒 Заблокировать", callback_data=f"admin:player:block:{user_id}")
+    builder.button(text="⬅️ В админ-панель", callback_data="admin:main")
+    builder.adjust(1)
+    await message.answer("\\n".join(lines), reply_markup=builder.as_markup(), parse_mode="HTML")
+
+
+@router.callback_query(F.data.startswith("admin:player:block:"))
+async def admin_block_player(callback: CallbackQuery) -> None:
+    if not await check_permission(callback.from_user.id, "players.block"):
+        await deny_access(callback)
+        return
+    try:
+        user_id = int(callback.data.rsplit(":", 1)[1])
+        if user_id == OWNER_ID:
+            await callback.answer("Нельзя блокировать владельца.", show_alert=True)
+            return
+        if not await set_user_blocked(user_id, True):
+            await callback.answer("Игрок не найден.", show_alert=True)
+            return
+        await record_staff_action(
+            actor_id=callback.from_user.id,
+            action="player_blocked",
+            target_id=user_id,
+            target_type="user",
+            result="success",
+        )
+        await callback.answer("Игрок заблокирован.")
+        await callback.message.edit_text(
+            f"🔒 Игрок <code>{user_id}</code> заблокирован.",
+            reply_markup=admin_back_keyboard(),
+            parse_mode="HTML",
+        )
+    except Exception:
+        logger.exception("Ошибка блокировки игрока")
+        await callback.answer("Не удалось заблокировать игрока.", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("admin:player:unblock:"))
+async def admin_unblock_player(callback: CallbackQuery) -> None:
+    if not await check_permission(callback.from_user.id, "players.unblock"):
+        await deny_access(callback)
+        return
+    try:
+        user_id = int(callback.data.rsplit(":", 1)[1])
+        if user_id == OWNER_ID:
+            await callback.answer("Нельзя менять ограничения владельца.", show_alert=True)
+            return
+        if not await set_user_blocked(user_id, False):
+            await callback.answer("Игрок не найден.", show_alert=True)
+            return
+        await record_staff_action(
+            actor_id=callback.from_user.id,
+            action="player_unblocked",
+            target_id=user_id,
+            target_type="user",
+            result="success",
+        )
+        await callback.answer("Игрок разблокирован.")
+        await callback.message.edit_text(
+            f"🔓 Игрок <code>{user_id}</code> разблокирован.",
+            reply_markup=admin_back_keyboard(),
+            parse_mode="HTML",
+        )
+    except Exception:
+        logger.exception("Ошибка разблокировки игрока")
+        await callback.answer("Не удалось разблокировать игрока.", show_alert=True)
 
 
 @router.callback_query(F.data == "admin:support")
