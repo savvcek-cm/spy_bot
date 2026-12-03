@@ -126,7 +126,12 @@ async def _notify_group(bot: Bot, game_id: int, text: str) -> None:
     if room is None or not room["chat_id"]:
         return
     try:
-        await bot.send_message(\n            room["chat_id"],\n            text,\n            message_thread_id=room["topic_id"],\n            parse_mode="HTML",\n        )
+        await bot.send_message(
+            room["chat_id"],
+            text,
+            message_thread_id=room["topic_id"],
+            parse_mode="HTML",
+        )
     except Exception:
         logger.warning("Could not notify group about game %s", game_id)
 
