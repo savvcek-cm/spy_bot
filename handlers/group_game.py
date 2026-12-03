@@ -217,8 +217,7 @@ async def confirm_room_creation(
             owner_id=user_id,
             title=data["room_name"],
             max_players=data["max_players"],
-            chat_id=callback.message.chat.id,
-            topic_id=getattr(callback.message, "message_thread_id", None),
+            chat_id=callback.message.chat.id,            topic_id=getattr(callback.message, "message_thread_id", None),
         )
 
         await state.clear()
@@ -437,8 +436,7 @@ async def begin_room_start(callback: CallbackQuery) -> None:
         )
         await callback.answer()
     except Exception:
-        logger.exception("Ошибка подготовки запуска комнаты")
-        await _answer_error(callback, "Не удалось открыть выбор локации.")
+        logger.exception("Ошибка подготовки запуска комнаты")        await _answer_error(callback, "Не удалось открыть выбор локации.")
 
 
 @router.callback_query(F.data.startswith("room:category:"))
@@ -657,8 +655,7 @@ async def host_cancel_game(callback: CallbackQuery) -> None:
     try:
         game_id = int(callback.data.rsplit(":", 1)[1])
         game = await _verify_game_host(callback, game_id)
-        if game is None:
-            return
+        if game is None:            return
         await clear_game_timer(game_id)
         await get_game_manager().cancel(game_id)
         players = await game_db.get_game_players(game_id)
