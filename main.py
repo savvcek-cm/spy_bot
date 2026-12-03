@@ -15,6 +15,7 @@ from handlers import get_routers
 from services.data_loader import load_all_game_data
 from services.logging_service import setup_logging
 from services.cards import initialize_cards
+from services.game_timers import restore_game_timers
 
 
 def configure_runtime_logging() -> None:
@@ -108,6 +109,8 @@ async def main() -> None:
 
         inserted_cards = await initialize_cards()
         logger.info("Shop cards initialized: %s", inserted_cards)
+        restored_timers = await restore_game_timers(bot)
+        logger.info("Restored game timers: %s", restored_timers)
         logger.info("Database and game data initialized successfully")
 
         logger.info(
