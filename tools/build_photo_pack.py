@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import html
 import sys
 import time
 from pathlib import Path
@@ -106,24 +105,46 @@ PHOTO_PAGES = {
     "locations/construction_site.jpg": "https://unsplash.com/photos/a-construction-site-with-cranes-and-a-building-under-construction-jmWFNK7ZvbY",
 }
 
-def fetch_unsplash_photo(page_url: str) -> tuple[bytes, str]:
-    response = requests.get(page_url, headers=HEADERS, timeout=60)
-    response.raise_for_status()
-    page = response.text
-    patterns = [
-        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)',
-        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
-        r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)',
-    ]
-    image_url = None
-    for pattern in patterns:
-        match = re.search(pattern, page, re.IGNORECASE)
-        if match:
-            image_url = html.unescape(match.group(1)).replace("\\u0026", "&")
-            break
-    if not image_url or "images.unsplash.com/" not in image_url:
-        raise RuntimeError(f"Could not resolve Unsplash image URL from {page_url}")
-    return download_image(image_url), image_url
+
+PHOTO_IMAGES = {
+    "categories/public_places.jpg": "https://images.unsplash.com/photo-1793182819388-ee7d2f0a18a4?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/food.jpg": "https://images.unsplash.com/photo-1765021097487-6da56c1ce412?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/transport.jpg": "https://images.unsplash.com/photo-1730916336986-f9d9fdccce82?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/work.jpg": "https://images.unsplash.com/photo-1722685652461-df410191410f?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/entertainment.jpg": "https://images.unsplash.com/photo-1792651431334-df768399d66f?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/education.jpg": "https://images.unsplash.com/photo-1772431176124-d0e3d2a78aed?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/health.jpg": "https://images.unsplash.com/photo-1777269749032-d8d458ae594d?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/nature.jpg": "https://images.unsplash.com/photo-1710018513942-03b3c41c89dd?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/travel.jpg": "https://images.unsplash.com/photo-1722952742691-00110e8898a6?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/services.jpg": "https://images.unsplash.com/photo-1774786679800-d83a76cd27fb?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/military.jpg": "https://images.unsplash.com/photo-1767022086667-3e3f1e0fcaf3?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "categories/special.jpg": "https://images.unsplash.com/photo-1703994643772-8bbbd8590c4c?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/airport.jpg": "https://images.unsplash.com/photo-1744659960424-76551077fe5a?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/train_station.jpg": "https://images.unsplash.com/photo-1784400577989-5590c5cf5b27?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/subway.jpg": "https://images.unsplash.com/photo-1646419688108-7dffbb2c6264?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/school.jpg": "https://images.unsplash.com/photo-1769488718464-882e6c1adfd9?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/university.jpg": "https://images.unsplash.com/photo-1769284022654-66c6b07dae78?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/hospital.jpg": "https://images.unsplash.com/photo-1755995083683-50d08cd83d09?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/police_station.jpg": "https://images.unsplash.com/photo-1767678928521-4912e0dab6f1?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/fire_station.jpg": "https://images.unsplash.com/photo-1744770194336-9ea55bb36e57?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/restaurant.jpg": "https://images.unsplash.com/photo-1772737869619-ad11a6f1121d?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/cafe.jpg": "https://images.unsplash.com/photo-1780533861393-e182a8c82b39?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/hotel.jpg": "https://images.unsplash.com/photo-1650611220093-d6bffd7f72ee?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/beach.jpg": "https://images.unsplash.com/photo-1769966603317-2e34fcd74f3a?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/zoo.jpg": "https://images.unsplash.com/photo-1666102937747-e0cced84a519?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/cinema.jpg": "https://images.unsplash.com/photo-1780147344191-49c92a340e50?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/museum.jpg": "https://images.unsplash.com/photo-1770910195343-5fd64cc284de?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/bank.jpg": "https://images.unsplash.com/photo-1760243875440-3556238664d6?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/shopping_mall.jpg": "https://images.unsplash.com/photo-1772760224872-db7c8f49404a?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/gym.jpg": "https://images.unsplash.com/photo-1790094181319-a1519b346648?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/space_station.jpg": "https://images.unsplash.com/photo-1710267224190-39b059315983?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/military_base.jpg": "https://images.unsplash.com/photo-1749745862035-e96767cd89e1?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/submarine.jpg": "https://images.unsplash.com/photo-1742163961842-393a43f4ea40?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/circus.jpg": "https://images.unsplash.com/photo-1678270852355-7f2bbbe8811e?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/prison.jpg": "https://images.unsplash.com/photo-1769527820210-dc8ef293f85b?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/cruise_ship.jpg": "https://images.unsplash.com/photo-1757465184767-a189e18cba45?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+    "locations/construction_site.jpg": "https://images.unsplash.com/photo-1659427921734-d4590f1e099f?auto=format&fit=crop&fm=jpg&q=85&w=2200",
+}
 
 def download_image(url: str) -> bytes:
     last_error: Exception | None = None
@@ -204,7 +225,10 @@ def main() -> None:
             source_page = PHOTO_PAGES.get(relative)
             if not source_page:
                 raise RuntimeError(f"No Unsplash source page configured for {relative}")
-            raw_image, image_url = fetch_unsplash_photo(source_page)
+            image_url = PHOTO_IMAGES.get(relative)
+            if not image_url:
+                raise RuntimeError(f"No Unsplash CDN image configured for {relative}")
+            raw_image = download_image(image_url)
             selected = {
                 "title": title,
                 "description_url": source_page,
