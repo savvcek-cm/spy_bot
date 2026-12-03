@@ -140,6 +140,7 @@ async def receive_spy_guess(
         await state.clear()
 
         if result.get("correct"):
+            await clear_game_timer(game["id"])
             await message.answer(
                 "🎯 <b>Ты угадал локацию!</b>\\n\\nШпионы получают победу!",
                 parse_mode="HTML",
@@ -163,6 +164,8 @@ async def receive_spy_guess(
                 parse_mode="HTML",
             )
             if remaining == 0:
+                await clear_game_timer(game["id"])
+                await schedule_game_timer(message.bot, game["id"], "discussion", DEFAULT_ROUND_TIME)
                 for player in await game_db.get_game_players(game["id"]):
                     try:
                         await message.bot.send_message(
