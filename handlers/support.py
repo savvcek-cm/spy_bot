@@ -134,9 +134,16 @@ async def _notify_support_staff(bot, ticket_id: int) -> None:
 @router.callback_query(F.data == "menu:support")
 async def open_support_from_menu(callback: CallbackQuery) -> None:
     """Открывает поддержку из inline главного меню."""
-    await callback.message.edit_text(
-        "🆘 <b>Центр поддержки Spy Bot</b>\\n\\n"
-        "Здесь ты можешь обратиться к нашей команде.\\n"
+    # Удаляем исходную фотокарточку меню: дальнейшие экраны поддержки
+    # используют edit_text и должны работать с обычным текстовым сообщением.
+    try:
+        await callback.message.delete()
+    except Exception:
+        logger.debug("Could not delete the previous menu message", exc_info=True)
+
+    await callback.message.answer(
+        "🆘 <b>Центр поддержки Spy Bot</b>\n\n"
+        "Здесь ты можешь обратиться к нашей команде.\n"
         "Выбери нужный раздел:",
         reply_markup=support_keyboard(),
         parse_mode="HTML",
