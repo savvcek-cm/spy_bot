@@ -559,17 +559,73 @@ async def start_room_game(callback: CallbackQuery) -> None:
             spy_count=(2 if room["game_mode"] == "double_spy" and len(players) >= 5 else 1),
         )
         game_players = await game_db.get_game_players(game_id)
+        delivery_failures: list[int] = []
+
         for player in game_players:
             if player["role"] == "spy":
-                role_text = "🕵️ <b>ТВОЯ РОЛЬ: ШПИОН</b>\n\nТы не знаешь секретную локацию. Не выдай себя и попробуй вычислить место."
+                role_text = "🕵️ <b>ТВОЯ РОЛЬ: ШПИОН</b>\\n\\nТы не знаешь секретную локацию. Не выдай себя и попробуй вычислить место."
             else:
-                role_text = f"🟢 <b>ТВОЯ РОЛЬ: МИРНЫЙ ЖИТЕЛЬ</b>\n\nСекретная локация: <b>{location['name']}</b>\nОбщайся с другими и вычисли шпиона."
-            await callback.bot.send_message(
-                player["user_id"],
-                f"🎮 <b>Игра началась!</b>\n\n{role_text}",
-                reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=False),
-                parse_mode="HTML",
+                role_text = f"🟢 <b>ТВОЯ РОЛЬ: МИРНЫЙ ЖИТЕЛЬ</b>\\n\\nСекретная локация: <b>{location['name']}</b>\\nОбщайся с другими и вычисли шпиона."
+
+            try:
+                await callback.bot.send_message(
+                    player["user_id"],
+                    f"🎮 <b>Игра началась!</b>\\n\\n{role_text}",
+                    reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=False),
+                    parse_mode="HTML",
+                )
+            except TelegramForbiddenError:
+                delivery_failures.append(int(player["user_id"]))
+            except Exception:
+                logger.exception(
+                    "Не удалось доставить роль; game_id=%s user_id=%s",
+                    game_id,
+                    player["user_id"],
+                )
+                delivery_failures.append(int(player["user_id"]))
+
+        if delivery_failures:
+            # A game must never remain active if even one participant did not
+            # receive their private role. Cancel it and reopen the lobby.
+            await game_db.cancel_game(game_id)
+            db = await game_db.get_connection()
+            await db.execute(
+                """
+                UPDATE rooms
+                SET status = 'waiting',
+                    is_locked = 0,
+                    started_at = NULL,
+                    finished_at = NULL
+                WHERE id = ?
+                """,
+                (room_id,),
             )
+            await db.commit()
+
+            for player in game_players:
+                try:
+                    await callback.bot.send_message(
+                        player["user_id"],
+                        "🛑 Запуск отменён: не удалось доставить роли всем игрокам. Вернитесь в комнату и повторите запуск после проверки личных чатов.",
+                    )
+                except Exception:
+                    logger.debug(
+                        "Could not send failed-start notice to user_id=%s",
+                        player["user_id"],
+                        exc_info=True,
+                    )
+
+            await callback.message.edit_text(
+                "⚠️ <b>Игра не запущена</b>\\n\\n"
+                "Не удалось доставить роль следующим игрокам:\\n"
+                + "\\n".join(f"• <code>{user_id}</code>" for user_id in delivery_failures)
+                + "\\n\\nКомната возвращена в ожидание. Пусть игроки откроют личный чат с ботом и нажмут /start, затем повторите запуск.",
+                parse_mode="HTML",
+                reply_markup=room_actions_keyboard(room_id, is_owner=True, is_member=True),
+            )
+            await callback.answer("Не удалось раздать все роли. Игра отменена.", show_alert=True)
+            return
+
         await _send_photo_panel(
             callback,
             _photo_asset("locations", location_id),
