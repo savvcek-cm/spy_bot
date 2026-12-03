@@ -1,0 +1,61 @@
+name: Count repository lines
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  count-lines:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Count all tracked text files
+        shell: bash
+        run: |
+          python - <<'PY'
+          import subprocess
+          from pathlib import Path
+          from collections import Counter
+
+          paths = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          total_lines = 0
+          text_files = 0
+          binary_files = 0
+          extension_lines = Counter()
+          extension_files = Counter()
+
+          for name in filter(None, paths):
+              path = Path(name)
+              try:
+                  data = path.read_bytes()
+              except OSError:
+                  continue
+
+              if b"\0" in data:
+                  binary_files += 1
+                  continue
+
+              try:
+                  text = data.decode("utf-8-sig")
+              except UnicodeDecodeError:
+                  binary_files += 1
+                  continue
+
+              lines = len(text.splitlines())
+              text_files += 1
+              total_lines += lines
+              ext = path.suffix.lower() or "[без расширения]"
+              extension_lines[ext] += lines
+              extension_files[ext] += 1
+
+          print("===== SPY BOT: LINE COUNT =====")
+          print(f"Всего строк во всех текстовых файлах: {total_lines}")
+          print(f"Текстовых файлов: {text_files}")
+          print(f"Бинарных файлов (не считаются как строки): {binary_files}")
+          print("\nПо расширениям:")
+          for ext, count in sorted(extension_lines.items()):
+              print(f"{ext}: {count} строк / {extension_files[ext]} файлов")
+          PY

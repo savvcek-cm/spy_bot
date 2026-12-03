@@ -1,0 +1,82 @@
+"""
+Вспомогательные утилиты Spy Bot.
+"""
+
+from utils.formatting import (
+    safe_html,
+    format_number,
+    format_spins,
+    format_experience,
+    format_level,
+    format_win_rate,
+    format_progress_bar,
+    format_profile,
+    format_room,
+    format_game_result,
+    format_ticket_status,
+    format_datetime,
+)
+
+from utils.helpers import (
+    generate_room_code,
+    generate_public_id,
+    normalize_text,
+    normalize_nickname,
+    validate_nickname,
+    truncate_text,
+    utc_now,
+    safe_int,
+    parse_bool,
+    chunked,
+    escape_callback_part,
+)
+
+from utils.validators import (
+    validate_text,
+    validate_nickname_input,
+    validate_room_name,
+    validate_room_code,
+    validate_player_count,
+    validate_description,
+    validate_support_message,
+    validate_payment_amount,
+    validate_promo_code,
+    validate_category,
+    validate_callback_data,
+)
+
+__all__ = [
+    "safe_html",
+    "format_number",
+    "format_spins",
+    "format_experience",
+    "format_level",
+    "format_win_rate",
+    "format_progress_bar",
+    "format_profile",
+    "format_room",
+    "format_game_result",
+    "format_ticket_status",
+    "format_datetime",
+    "generate_room_code",
+    "generate_public_id",
+    "normalize_text",
+    "normalize_nickname",
+    "validate_nickname",
+    "truncate_text",
+    "utc_now",
+    "safe_int",
+    "parse_bool",
+    "chunked",
+    "escape_callback_part",
+    "validate_text",
+    "validate_nickname_input",
+    "validate_room_name",
+    "validate_room_code",
+    "validate_player_count",
+    "validate_description",
+    "validate_support_message",
+    "validate_payment_amount",
+    "validate_promo_code",
+    "validate_category",
+    "validate_callback_data",]

@@ -1,0 +1,224 @@
+"""
+Обработчики личных игровых действий Spy Bot.
+"""
+
+import logging
+
+from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, Message
+
+from keyboards.main_menu import main_menu_keyboard
+from services import player_manager
+from services.game_manager import (
+    GameManagerError,
+    get_game_manager,
+)
+from states.game_states import PrivateGameStates
+from utils.validators import validate_text
+
+router = Router(name="private_game")
+logger = logging.getLogger(__name__)
+
+
+@router.callback_query(F.data == "game:profile")
+async def open_game_profile(callback: CallbackQuery):
+    """Открывает профиль игрока во время игры."""
+
+    try:
+        profile = await player_manager.get_profile(
+            callback.from_user.id
+        )
+
+        nickname = profile.get("nickname") or "Не указан"
+
+        await callback.message.answer(
+            f"👤 <b>Твой игровой профиль</b>\n\n"
+            f"Никнейм: <b>{nickname}</b>",
+            parse_mode="HTML",
+        )
+        await callback.answer()
+
+    except Exception:
+        logger.exception("Не удалось открыть профиль игрока")
+        await callback.answer(
+            "Не удалось открыть профиль.",
+            show_alert=True,
+        )
+
+
+@router.callback_query(F.data == "game:leave")
+async def leave_game(callback: CallbackQuery):
+    """Обрабатывает попытку выйти из текущей комнаты."""
+
+    try:
+        room = await player_manager.get_room(
+            callback.from_user.id
+        )
+
+        if not room:
+            await callback.answer(
+                "Ты не находишься в комнате.",
+                show_alert=True,
+            )
+            return
+
+        await player_manager.leave_room(
+            room_id=room["id"],
+            user_id=callback.from_user.id,
+        )
+
+        await callback.message.edit_text(
+            "Ты покинул игровую комнату.",
+            reply_markup=main_menu_keyboard(),
+        )
+        await callback.answer()
+
+    except Exception:
+        logger.exception(
+            "Ошибка выхода из игры: user_id=%s",
+            callback.from_user.id,
+        )
+        await callback.answer(
+            "Не удалось выйти из игры.",
+            show_alert=True,
+        )
+
+
+@router.callback_query(F.data == "game:guess")
+async def begin_spy_guess(
+    callback: CallbackQuery,
+    state: FSMContext,
+):
+    """Начинает ввод предполагаемой локации шпионом."""
+
+    await state.clear()
+    await state.set_state(PrivateGameStates.spy_guess)
+
+    await callback.message.answer(
+        "🕵️ <b>Угадай секретную локацию!</b>\n\n"
+        "Напиши название места.\n"
+        "Помни: количество попыток ограничено.",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(PrivateGameStates.spy_guess)
+async def receive_spy_guess(
+    message: Message,
+    state: FSMContext,
+):
+    """Проверяет предположение шпиона."""
+
+    guess = (message.text or "").strip()
+
+    valid, error = validate_text(
+        guess,
+        min_length=2,
+        max_length=100,
+    )
+
+    if not valid:
+        await message.answer(f"⚠️ {error}")
+        return
+
+    try:
+        manager = get_game_manager()
+
+        result = await manager.submit_spy_guess(
+            user_id=message.from_user.id,
+            guess=guess,
+        )
+
+        await state.clear()
+
+        if result.get("correct"):
+            await message.answer(
+                "🎯 <b>Ты угадал локацию!</b>\n\n"
+                "Шпионы получают победу!",
+                parse_mode="HTML",
+            )
+        else:
+            remaining = result.get("attempts_remaining")
+
+            if remaining is None:
+                remaining = "?"
+
+            await message.answer(
+                "❌ Неверная локация.\n\n"
+                f"Осталось попыток: <b>{remaining}</b>",
+                parse_mode="HTML",
+            )
+
+    except GameManagerError as error:
+        await message.answer(f"⚠️ {error}")
+        await state.clear()
+
+    except Exception:
+        logger.exception(
+            "Ошибка проверки локации: user_id=%s",
+            message.from_user.id,
+        )
+        await message.answer(
+            "Не удалось проверить ответ. Попробуй позже."
+        )
+
+
+@router.callback_query(F.data == "game:cancel_guess")
+async def cancel_spy_guess(
+    callback: CallbackQuery,
+    state: FSMContext,
+):
+    """Отменяет ввод предполагаемой локации."""
+
+    await state.clear()
+
+    await callback.message.edit_text(
+        "Ввод локации отменён."
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "game:state")
+async def show_private_game_state(callback: CallbackQuery):
+    """Показывает личную информацию о текущей игре."""
+
+    try:
+        manager = get_game_manager()
+
+        state = await manager.get_game_state_for_player(
+            callback.from_user.id
+        )
+
+        if not state:
+            await callback.answer(
+                "Активная игра не найдена.",
+                show_alert=True,
+            )
+            return
+
+        role = state.get("role")
+
+        if role == "spy":
+            role_text = "🕵️ Ты — шпион."
+        elif role:
+            role_text = "👤 Ты — мирный игрок."
+        else:
+            role_text = "Роль пока не назначена."
+
+        await callback.message.answer(
+            f"🎮 <b>Твоя игра</b>\n\n{role_text}",
+            parse_mode="HTML",
+        )
+        await callback.answer()
+
+    except GameManagerError as error:
+        await callback.answer(str(error), show_alert=True)
+
+    except Exception:
+        logger.exception("Ошибка получения состояния игры")
+        await callback.answer(
+            "Не удалось получить состояние игры.",
+            show_alert=True,
+        )

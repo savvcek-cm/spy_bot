@@ -1,0 +1,88 @@
+{
+  "categories": [
+    {
+      "category_id": "public_places",
+      "title": "Общественные места",
+      "description": "Места, которые посещает большое количество людей",
+      "icon": "🏙️",
+      "is_active": true
+    },
+    {
+      "category_id": "food",
+      "title": "Еда и рестораны",
+      "description": "Кафе, рестораны и места, связанные с едой",
+      "icon": "🍽️",
+      "is_active": true
+    },
+    {
+      "category_id": "transport",
+      "title": "Транспорт",
+      "description": "Транспортные средства и транспортные объекты",
+      "icon": "🚆",
+      "is_active": true
+    },
+    {
+      "category_id": "work",
+      "title": "Работа",
+      "description": "Рабочие места и профессиональная деятельность",
+      "icon": "💼",
+      "is_active": true
+    },
+    {
+      "category_id": "entertainment",
+      "title": "Развлечения",
+      "description": "Места отдыха, развлечений и досуга",
+      "icon": "🎭",
+      "is_active": true
+    },
+    {
+      "category_id": "education",
+      "title": "Образование",
+      "description": "Учебные заведения и образовательные учреждения",
+      "icon": "🎓",
+      "is_active": true
+    },
+    {
+      "category_id": "health",
+      "title": "Здоровье",
+      "description": "Медицинские учреждения и места оказания помощи",
+      "icon": "🏥",
+      "is_active": true
+    },
+    {
+      "category_id": "nature",
+      "title": "Природа",
+      "description": "Природные места и объекты",
+      "icon": "🌲",
+      "is_active": true
+    },
+    {
+      "category_id": "travel",
+      "title": "Путешествия",
+      "description": "Туристические места и объекты",
+      "icon": "✈️",
+      "is_active": true
+    },
+    {
+      "category_id": "services",
+      "title": "Услуги",
+      "description": "Организации и места предоставления услуг",
+      "icon": "🛠️",
+      "is_active": true
+    },
+    {
+      "category_id": "military",
+      "title": "Военные объекты",
+      "description": "Военные учреждения и объекты",
+      "icon": "🪖",
+      "is_active": true
+    },
+    {
+      "category_id": "special",
+      "title": "Особые места",
+      "description": "Необычные и нестандартные игровые локации",
+      "icon": "🕵️",
+      "is_active": true
+    }
+  ]
+}

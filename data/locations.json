@@ -1,0 +1,178 @@
+{
+  "locations": [
+    {
+      "location_id": "airport",
+      "name": "Аэропорт",
+      "category_id": "transport",
+      "description": "Большой международный аэропорт",
+      "is_active": true
+    },
+    {
+      "location_id": "train_station",
+      "name": "Железнодорожный вокзал",
+      "category_id": "transport",
+      "description": "Вокзал с платформами и залом ожидания",
+      "is_active": true
+    },
+    {
+      "location_id": "subway",
+      "name": "Станция метро",
+      "category_id": "transport",
+      "description": "Подземная станция метро",
+      "is_active": true
+    },
+    {
+      "location_id": "school",
+      "name": "Школа",
+      "category_id": "education",
+      "description": "Школьные классы и кабинеты",
+      "is_active": true
+    },
+    {
+      "location_id": "university",
+      "name": "Университет",
+      "category_id": "education",
+      "description": "Университетский кампус",
+      "is_active": true
+    },
+    {
+      "location_id": "hospital",
+      "name": "Больница",
+      "category_id": "health",
+      "description": "Больничные палаты и отделения",
+      "is_active": true
+    },
+    {
+      "location_id": "police_station",
+      "name": "Полицейский участок",
+      "category_id": "services",
+      "description": "Рабочее место сотрудников полиции",
+      "is_active": true
+    },
+    {
+      "location_id": "fire_station",
+      "name": "Пожарная часть",
+      "category_id": "services",
+      "description": "Пожарная техника и помещения спасателей",
+      "is_active": true
+    },
+    {
+      "location_id": "restaurant",
+      "name": "Ресторан",
+      "category_id": "food",
+      "description": "Зал ресторана, кухня и подсобные помещения",
+      "is_active": true
+    },
+    {
+      "location_id": "cafe",
+      "name": "Кафе",
+      "category_id": "food",
+      "description": "Небольшое городское кафе",
+      "is_active": true
+    },
+    {
+      "location_id": "hotel",
+      "name": "Отель",
+      "category_id": "travel",
+      "description": "Гостиница с номерами и стойкой регистрации",
+      "is_active": true
+    },
+    {
+      "location_id": "beach",
+      "name": "Пляж",      "category_id": "nature",
+      "description": "Песчаный пляж у моря",
+      "is_active": true
+    },
+    {
+      "location_id": "zoo",
+      "name": "Зоопарк",
+      "category_id": "entertainment",
+      "description": "Территория зоопарка",
+      "is_active": true
+    },
+    {
+      "location_id": "cinema",
+      "name": "Кинотеатр",
+      "category_id": "entertainment",
+      "description": "Кинозал и помещения кинотеатра",
+      "is_active": true
+    },
+    {
+      "location_id": "museum",
+      "name": "Музей",
+      "category_id": "entertainment",
+      "description": "Выставочные залы и хранилища",
+      "is_active": true
+    },
+    {
+      "location_id": "bank",
+      "name": "Банк",
+      "category_id": "services",
+      "description": "Банковское отделение",
+      "is_active": true
+    },
+    {
+      "location_id": "shopping_mall",
+      "name": "Торговый центр",
+      "category_id": "public_places",
+      "description": "Магазины, фуд-корт и общие зоны",
+      "is_active": true
+    },
+    {
+      "location_id": "gym",
+      "name": "Спортзал",
+      "category_id": "entertainment",
+      "description": "Тренажёрный зал и раздевалки",
+      "is_active": true
+    },
+    {
+      "location_id": "space_station",
+      "name": "Космическая станция",
+      "category_id": "special",
+      "description": "Орбитальная станция с жилыми и рабочими модулями",
+      "is_active": true
+    },
+    {
+      "location_id": "military_base",
+      "name": "Военная база",
+      "category_id": "military",
+      "description": "Территория военной базы",
+      "is_active": true
+    },
+    {
+      "location_id": "submarine",
+      "name": "Подводная лодка",
+      "category_id": "military",
+      "description": "Внутренние помещения подводной лодки",
+      "is_active": true
+    },
+    {
+      "location_id": "circus",
+      "name": "Цирк",
+      "category_id": "entertainment",
+      "description": "Арена цирка и закулисье",
+      "is_active": true
+    },
+    {
+      "location_id": "prison",
+      "name": "Тюрьма",
+      "category_id": "special",
+      "description": "Камеры и помещения исправительного учреждения",
+      "is_active": true
+    },
+    {
+      "location_id": "cruise_ship",
+      "name": "Круизный лайнер",
+      "category_id": "travel",
+      "description": "Пассажирский круизный корабль",
+      "is_active": true
+    },
+    {
+      "location_id": "construction_site",
+      "name": "Стройка",
+      "category_id": "work",
+      "description": "Строительная площадка",
+      "is_active": true
+    }
+  ]
+}

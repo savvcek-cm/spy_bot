@@ -1,0 +1,124 @@
+{
+  "questions": [
+    {
+      "question_id": "general_01",
+      "text": "Что здесь обычно делают?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_02",
+      "text": "Как давно ты здесь находишься?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_03",
+      "text": "Ты часто сюда приходишь?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_04",
+      "text": "Что здесь самое интересное?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_05",
+      "text": "В какое время здесь больше всего людей?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_06",
+      "text": "Что тебе здесь больше всего нравится?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_07",
+      "text": "Какая одежда здесь считается обычной?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_08",
+      "text": "Кто обычно сюда приходит?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_09",
+      "text": "Что здесь может пойти не так?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_10",
+      "text": "Ты бы хотел провести здесь целый день?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_11",
+      "text": "Какое правило здесь самое важное?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_12",
+      "text": "Что здесь обычно происходит по выходным?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_13",
+      "text": "Что здесь находится рядом?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_14",
+      "text": "Ты бы привёл сюда друзей?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_15",
+      "text": "Как понять, что человек здесь впервые?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_16",
+      "text": "Какая здесь самая необычная ситуация может произойти?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_17",
+      "text": "Что здесь обычно запрещено?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_18",
+      "text": "Куда бы ты пошёл в первую очередь?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_19",
+      "text": "Что здесь можно услышать?",
+      "category": "general",
+      "is_active": true
+    },
+    {
+      "question_id": "general_20",
+      "text": "Как бы ты описал это место одним словом?",
+      "category": "general",
+      "is_active": true
+    }
+  ]
+}
