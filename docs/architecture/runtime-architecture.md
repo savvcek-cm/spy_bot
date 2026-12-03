@@ -35,8 +35,12 @@ idle-room cleanup, and begins long polling.
 
 SQLite is configured with foreign keys, WAL journaling, and a busy timeout.
 Schema changes are applied in numeric order and recorded in
-`schema_migrations`. Per-game asyncio locks serialize vote submission and
-resolution within one running bot process. The current design assumes a single
+`schema_migrations`. Runtime connections are task-local: concurrent Telegram
+updates do not share one SQLite connection or accidentally commit each other's
+multi-statement transactions. Completed task connections are closed lazily on
+the next database access and all remaining connections are closed on shutdown.
+Per-game asyncio locks serialize vote submission and resolution within one
+running bot process. The current design assumes a single
 active bot process; horizontal multi-replica operation requires a distributed
 lock or database-level atomic state machine.
 
