@@ -8,6 +8,7 @@ from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
+from database import games as game_db
 from keyboards.main_menu import main_menu_keyboard
 from services import player_manager
 from services.game_manager import (
@@ -126,7 +127,12 @@ async def receive_spy_guess(
     try:
         manager = get_game_manager()
 
+        game = await game_db.get_player_game(message.from_user.id)
+        if game is None:
+            raise GameManagerError("У тебя нет активной игры.")
+
         result = await manager.submit_spy_guess(
+            game_id=game["id"],
             user_id=message.from_user.id,
             guess=guess,
         )
@@ -140,7 +146,7 @@ async def receive_spy_guess(
                 parse_mode="HTML",
             )
         else:
-            remaining = result.get("attempts_remaining")
+            remaining = result.get("attempts_remaining", result.get("attempts_left"))
 
             if remaining is None:
                 remaining = "?"
