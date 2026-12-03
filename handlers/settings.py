@@ -4,13 +4,10 @@ from aiogram import F, Router
 from aiogram.types import CallbackQuery
 
 from database.users import get_user_profile, set_profile_privacy
-from keyboards.main_menu import main_menu_keyboard
+from keyboards.profile import profile_keyboard
 from keyboards.settings import (
     settings_keyboard,
     privacy_keyboard,
-    notifications_keyboard,
-    game_settings_keyboard,
-    language_keyboard,
 )
 
 router = Router(name="settings")
@@ -30,8 +27,9 @@ async def open_settings(callback: CallbackQuery):
 @router.callback_query(F.data == "settings:profile")
 async def settings_profile(callback: CallbackQuery):
     await callback.message.edit_text(
-        "Открой профиль, чтобы изменить никнейм и описание.",
-        reply_markup=main_menu_keyboard(),
+        "👤 <b>Твой профиль</b>\\n\\nВыбери действие:",
+        reply_markup=profile_keyboard(callback.from_user.id),
+        parse_mode="HTML",
     )
     await callback.answer()
 
