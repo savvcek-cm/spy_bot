@@ -15,7 +15,9 @@ from services.game_manager import (
     GameManagerError,
     get_game_manager,
 )
-from states.game_states import PrivateGameStates\nfrom services.game_timers import schedule_game_timer, clear_game_timer\nfrom config import DEFAULT_ROUND_TIME
+from states.game_states import PrivateGameStates
+from services.game_timers import schedule_game_timer, clear_game_timer
+from config import DEFAULT_ROUND_TIME
 from utils.validators import validate_text
 
 router = Router(name="private_game")
