@@ -552,10 +552,10 @@ async def host_start_voting(callback: CallbackQuery) -> None:
         if game is None:
             return
         manager = get_game_manager()
-        await clear_game_timer(game_id)
         if not await manager.start_voting(game_id):
             await _answer_error(callback, "Сейчас нельзя начать голосование.")
             return
+        await clear_game_timer(game_id)
         players = await game_db.get_game_players(game_id)
         for player in players:
             if player["is_alive"]:
@@ -580,10 +580,10 @@ async def host_enable_spy_guess(callback: CallbackQuery) -> None:
         if game is None:
             return
         manager = get_game_manager()
-        await clear_game_timer(game_id)
         if not await manager.start_spy_guessing(game_id):
             await _answer_error(callback, "Сейчас нельзя перейти к угадыванию.")
             return
+        await clear_game_timer(game_id)
         players = await game_db.get_game_players(game_id)
         for player in players:
             if player["role"] == "spy" and player["is_alive"]:
