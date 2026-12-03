@@ -2,7 +2,7 @@ name: Spy Bot CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, rebuild/full-gameplay-admin-media]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -92,6 +92,9 @@ jobs:
           from database.achievements import initialize_achievements
           from services.data_loader import load_all_game_data
           from services.cards import initialize_cards
+          from database.connection import get_connection
+          from database import games as game_db
+          from services.payments import create_payment, submit_payment_evidence, PaymentError
 
           async def main():
               initialized = False
@@ -102,7 +105,68 @@ jobs:
                   data = load_all_game_data()
                   await initialize_achievements(data["achievements"])
                   inserted = await initialize_cards()
-                  print(f"OK database, permissions, achievements, cards ({inserted})")
+
+                  db = await get_connection()
+                  await db.execute(
+                      "INSERT INTO users (user_id, username, first_name, display_name) "
+                      "VALUES (987654321, 'ci_user', 'CI', 'CI Test User')"
+                  )
+                  await db.commit()
+
+                  room = await game_db.create_room(
+                      owner_id=987654321,
+                      title="CI idle timeout",
+                      max_players=3,
+                      min_players=3,
+                  )
+                  await db.execute(
+                      "UPDATE rooms SET last_activity_at = datetime('now', '-16 minutes') WHERE id = ?",
+                      (room["id"],),
+                  )
+                  await db.commit()
+                  closed_rooms = await game_db.close_idle_rooms(15)
+                  assert room["id"] in closed_rooms, "15-minute idle room cleanup failed"
+
+                  payment_id = await create_payment(
+                      buyer_id=987654321,
+                      product_type="SPINS",
+                      product_description="CI test package",
+                      amount_rub=30,
+                      amount_spins=100,
+                      payment_method="manual",
+                  )
+                  duplicate_payment_id = await create_payment(
+                      buyer_id=987654321,
+                      product_type="SPINS",
+                      product_description="CI test package",
+                      amount_rub=30,
+                      amount_spins=100,
+                      payment_method="manual",
+                  )
+                  assert payment_id == duplicate_payment_id, "Duplicate payment order was created"
+
+                  await submit_payment_evidence(
+                      payment_id=payment_id,
+                      buyer_id=987654321,
+                      evidence_reference='{"screenshot_file_id":"test-photo","pdf_file_id":"test-pdf"}',
+                      note="CI evidence test",
+                  )
+                  try:
+                      await submit_payment_evidence(
+                          payment_id=payment_id,
+                          buyer_id=987654321,
+                          evidence_reference='{"screenshot_file_id":"duplicate","pdf_file_id":"duplicate"}',
+                          note="CI duplicate evidence test",
+                      )
+                  except PaymentError:
+                      pass
+                  else:
+                      raise AssertionError("Duplicate payment evidence was accepted")
+
+                  print(
+                      "OK database, permissions, achievements, cards, "
+                      "15-minute lobby cleanup and payment evidence idempotency"
+                  )
               finally:
                   if initialized:
                       await close_db()

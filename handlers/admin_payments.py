@@ -1,9 +1,12 @@
+import json
+
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from database.permissions import has_permission
 from services.payments import (
+    get_payment_evidence,
     get_pending_payments,
     get_payment,
     verify_payment,
@@ -138,7 +141,12 @@ async def process_payment_decision(
         show_alert=True,
     )
 
-    await show_payments(callback)
+    await callback.message.edit_text(
+        "📭 Платёж обработан. Обнови список, чтобы увидеть оставшиеся заявки.",
+        reply_markup=InlineKeyboardBuilder().button(
+            text="↩️ К платежам", callback_data="admin:payments"
+        ).as_markup(),
+    )
 
 
 @router.callback_query(
@@ -202,4 +210,25 @@ async def show_payment_details(callback: CallbackQuery):
         reply_markup=builder.as_markup(),
         parse_mode="HTML",
     )
+
+    evidence_payload = await get_payment_evidence(payment_id)
+    if evidence_payload:
+        try:
+            evidence = json.loads(evidence_payload)
+        except (TypeError, ValueError):
+            evidence = {}
+
+        screenshot_id = evidence.get("screenshot_file_id")
+        pdf_id = evidence.get("pdf_file_id")
+        if screenshot_id:
+            await callback.message.answer_photo(
+                photo=screenshot_id,
+                caption=f"📷 Скриншот перевода · заявка #{payment_id}",
+            )
+        if pdf_id:
+            await callback.message.answer_document(
+                document=pdf_id,
+                caption=f"📄 PDF-чек · заявка #{payment_id}",
+            )
+
     await callback.answer()

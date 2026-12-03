@@ -51,6 +51,8 @@ async def create_room(
     min_players: int = 3,
     game_mode: str = "classic",
     settings: dict[str, Any] | None = None,
+    chat_id: int | None = None,
+    topic_id: int | None = None,
 ) -> dict[str, Any]:
     _validate_user_id(owner_id)
     _validate_room_limits(min_players, max_players)
@@ -80,9 +82,11 @@ async def create_room(
                     max_players,
                     min_players,
                     game_mode,
-                    settings
+                    settings,
+                    chat_id,
+                    topic_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     room_code,
@@ -96,10 +100,16 @@ async def create_room(
                         settings or {},
                         ensure_ascii=False,
                     ),
+                    chat_id,
+                    topic_id,
                 ),
             )
 
             room_id = cursor.lastrowid
+            await db.execute(
+                "UPDATE rooms SET last_activity_at = ? WHERE id = ?",
+                (_now(), room_id),
+            )
 
             await db.execute(
                 """
@@ -257,6 +267,11 @@ async def join_room(room_id: int, user_id: int) -> bool:
         (user_id, room_id, user_id, user_id),
     )
 
+    if cursor.rowcount > 0:
+        await db.execute(
+            "UPDATE rooms SET last_activity_at = ? WHERE id = ?",
+            (_now(), room_id),
+        )
     await db.commit()
     return cursor.rowcount > 0
 
@@ -291,6 +306,11 @@ async def leave_room(room_id: int, user_id: int) -> bool:
         (room_id, user_id),
     )
 
+    if cursor.rowcount > 0:
+        await db.execute(
+            "UPDATE rooms SET last_activity_at = ? WHERE id = ?",
+            (_now(), room_id),
+        )
     await db.commit()
     return cursor.rowcount > 0
 
@@ -320,6 +340,11 @@ async def set_player_ready(
         (int(is_ready), room_id, user_id, room_id),
     )
 
+    if cursor.rowcount > 0:
+        await db.execute(
+            "UPDATE rooms SET last_activity_at = ? WHERE id = ?",
+            (_now(), room_id),
+        )
     await db.commit()
     return cursor.rowcount > 0
 
@@ -508,6 +533,42 @@ async def close_room(room_id: int, owner_id: int) -> bool:
 
     await db.commit()
     return cursor.rowcount > 0
+
+
+async def close_idle_rooms(idle_minutes: int = 15) -> list[int]:
+    """Close waiting rooms with no participant/ready activity for the timeout."""
+    idle_minutes = max(1, min(int(idle_minutes), 24 * 60))
+    db = await get_connection()
+
+    async with db.execute(
+        """
+        SELECT id
+        FROM rooms
+        WHERE status = 'waiting'
+          AND last_activity_at IS NOT NULL
+          AND julianday(last_activity_at) <= julianday('now', ?)
+        """,
+        (f"-{idle_minutes} minutes",),
+    ) as cursor:
+        rows = await cursor.fetchall()
+
+    room_ids = [int(row["id"]) for row in rows]
+    if not room_ids:
+        return []
+
+    placeholders = ",".join("?" for _ in room_ids)
+    await db.execute(
+        f"""
+        UPDATE rooms
+        SET status = 'closed',
+            is_locked = 1
+        WHERE status = 'waiting'
+          AND id IN ({placeholders})
+        """,
+        room_ids,
+    )
+    await db.commit()
+    return room_ids
 
 
 async def create_game(
@@ -1107,5 +1168,23 @@ async def cancel_game(game_id: int) -> bool:
             (_now(), game_id),
         )
 
+    await db.commit()
+    return cursor.rowcount > 0
+
+
+
+async def advance_game_round(game_id: int) -> bool:
+    """Увеличивает номер раунда после завершённого голосования."""
+    db = await get_connection()
+    cursor = await db.execute(
+        """
+        UPDATE games
+        SET current_round = current_round + 1
+        WHERE id = ?
+          AND status = 'started'
+          AND phase = 'questions'
+        """,
+        (game_id,),
+    )
     await db.commit()
     return cursor.rowcount > 0
