@@ -6,18 +6,20 @@ from html import escape
 
 from aiogram import F, Router
 from aiogram.filters import Command
-from aiogram.types import Message
-from aiogram.types import CallbackQuery
+from aiogram.types import Message, CallbackQuery
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import OWNER_ID
-from database.permissions import get_user_roles, has_permission
+from database.permissions import get_user_roles, has_permission, grant_role, revoke_role, ROLES
 from database.connection import get_connection
 from keyboards.admin import admin_main_keyboard, admin_back_keyboard
-from services.support import get_open_tickets
+from services.support import (\n    get_open_tickets, get_ticket, get_ticket_messages,\n    add_ticket_message, assign_ticket, change_ticket_status,\n)
 from services.statistics import get_leaderboard
 
 router = Router(name="admin")
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)\n\n\nclass SupportReplyStates(StatesGroup):\n    waiting_message = State()
 
 
 async def is_admin(user_id: int) -> bool:
@@ -169,6 +171,7 @@ async def admin_support(callback: CallbackQuery) -> None:
     try:
         tickets = await get_open_tickets(limit=20)
         lines = ["🎫 <b>Открытые обращения</b>", ""]
+        builder = InlineKeyboardBuilder()
         if not tickets:
             lines.append("Активных обращений нет.")
         else:
@@ -176,18 +179,163 @@ async def admin_support(callback: CallbackQuery) -> None:
                 subject = escape(str(ticket["subject"] or "Без темы"))
                 status = escape(str(ticket["status"]))
                 lines.append(
-                    f"• <b>#{ticket['id']}</b> — {subject}\n"
+                    f"• <b>#{ticket['id']}</b> — {subject}\\n"
                     f"  Игрок: <code>{ticket['user_id']}</code> · {status}"
                 )
+                builder.button(
+                    text=f"Открыть #{ticket['id']}",
+                    callback_data=f"admin:ticket:view:{ticket['id']}",
+                )
+        builder.button(text="⬅️ Назад", callback_data="admin:main")
+        builder.adjust(1)
         await callback.message.edit_text(
-            "\n".join(lines),
-            reply_markup=admin_back_keyboard(),
+            "\\n".join(lines),
+            reply_markup=builder.as_markup(),
             parse_mode="HTML",
         )
         await callback.answer()
     except Exception:
         logger.exception("Не удалось загрузить обращения")
         await callback.answer("Ошибка загрузки обращений.", show_alert=True)
+
+
+
+@router.callback_query(F.data.startswith("admin:ticket:view:"))
+async def admin_ticket_view(callback: CallbackQuery) -> None:
+    if not await check_permission(callback.from_user.id, "support.view"):
+        await deny_access(callback)
+        return
+    try:
+        ticket_id = int(callback.data.rsplit(":", 1)[1])
+        ticket = await get_ticket(ticket_id)
+        if ticket is None:
+            await callback.answer("Обращение не найдено.", show_alert=True)
+            return
+        messages = await get_ticket_messages(ticket_id, include_internal=False)
+        lines = [
+            f"🎫 <b>Обращение #{ticket_id}</b>",
+            f"Игрок: <code>{ticket['user_id']}</code>",
+            f"Тема: {escape(str(ticket['subject']))}",
+            f"Статус: <b>{escape(str(ticket['status']))}</b>",
+            "",
+        ]
+        for item in messages[-8:]:
+            sender = "Игрок" if item["sender_type"] == "PLAYER" else "Сотрудник"
+            lines.append(f"<b>{sender}:</b> {escape(str(item['message']))}")
+        builder = InlineKeyboardBuilder()
+        if ticket["status"] != "closed":
+            builder.button(text="✉️ Ответить", callback_data=f"admin:ticket:reply:{ticket_id}")
+            builder.button(text="👤 Назначить себе", callback_data=f"admin:ticket:assign:{ticket_id}")
+            builder.button(text="✅ Решено", callback_data=f"admin:ticket:resolve:{ticket_id}")
+            builder.button(text="🔒 Закрыть", callback_data=f"admin:ticket:close:{ticket_id}")
+        builder.button(text="⬅️ К обращениям", callback_data="admin:support")
+        builder.adjust(1)
+        await callback.message.edit_text(
+            "\\n".join(lines),
+            reply_markup=builder.as_markup(),
+            parse_mode="HTML",
+        )
+        await callback.answer()
+    except Exception:
+        logger.exception("Ошибка открытия тикета")
+        await callback.answer("Не удалось открыть обращение.", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("admin:ticket:reply:"))
+async def admin_ticket_reply_start(callback: CallbackQuery, state: FSMContext) -> None:
+    if not await check_permission(callback.from_user.id, "support.reply"):
+        await deny_access(callback)
+        return
+    ticket_id = int(callback.data.rsplit(":", 1)[1])
+    ticket = await get_ticket(ticket_id)
+    if ticket is None or ticket["status"] == "closed":
+        await callback.answer("Обращение закрыто или не найдено.", show_alert=True)
+        return
+    await state.clear()
+    await state.update_data(ticket_id=ticket_id)
+    await state.set_state(SupportReplyStates.waiting_message)
+    await callback.message.answer(f"✉️ Отправь ответ для обращения #{ticket_id}.")
+    await callback.answer()
+
+
+@router.message(SupportReplyStates.waiting_message)
+async def admin_ticket_reply_send(message: Message, state: FSMContext) -> None:
+    if not await check_permission(message.from_user.id, "support.reply"):
+        await state.clear()
+        await message.answer("⛔ Недостаточно прав.")
+        return
+    text_value = (message.text or "").strip()
+    if not text_value or len(text_value) > 4000:
+        await message.answer("Ответ должен содержать от 1 до 4000 символов.")
+        return
+    data = await state.get_data()
+    ticket_id = int(data["ticket_id"])
+    ticket = await get_ticket(ticket_id)
+    if ticket is None:
+        await state.clear()
+        await message.answer("Обращение не найдено.")
+        return
+    try:
+        await add_ticket_message(
+            ticket_id=ticket_id,
+            sender_id=message.from_user.id,
+            message=text_value,
+            sender_type="STAFF",
+        )
+        await message.bot.send_message(
+            ticket["user_id"],
+            f"💬 <b>Ответ поддержки по обращению #{ticket_id}</b>\\n\\n{escape(text_value)}",
+            parse_mode="HTML",
+        )
+        await state.clear()
+        await message.answer("✅ Ответ отправлен пользователю.")
+    except Exception:
+        logger.exception("Не удалось отправить ответ по тикету %s", ticket_id)
+        await message.answer("Не удалось отправить ответ. Проверь, не заблокировал ли пользователь бота.")
+
+
+@router.callback_query(F.data.startswith("admin:ticket:assign:"))
+async def admin_ticket_assign(callback: CallbackQuery) -> None:
+    if not await check_permission(callback.from_user.id, "support.assign"):
+        await deny_access(callback)
+        return
+    ticket_id = int(callback.data.rsplit(":", 1)[1])
+    try:
+        await assign_ticket(ticket_id, callback.from_user.id)
+        await callback.answer("Обращение назначено тебе.")
+    except Exception:
+        logger.exception("Не удалось назначить тикет")
+        await callback.answer("Не удалось назначить обращение.", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("admin:ticket:resolve:"))
+async def admin_ticket_resolve(callback: CallbackQuery) -> None:
+    if not await check_permission(callback.from_user.id, "support.close"):
+        await deny_access(callback)
+        return
+    ticket_id = int(callback.data.rsplit(":", 1)[1])
+    try:
+        await change_ticket_status(ticket_id, "resolved")
+        await callback.answer("Обращение отмечено решённым.")
+        await admin_ticket_view(callback)
+    except Exception:
+        logger.exception("Не удалось завершить тикет")
+        await callback.answer("Не удалось обновить статус.", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("admin:ticket:close:"))
+async def admin_ticket_close(callback: CallbackQuery) -> None:
+    if not await check_permission(callback.from_user.id, "support.close"):
+        await deny_access(callback)
+        return
+    ticket_id = int(callback.data.rsplit(":", 1)[1])
+    try:
+        await change_ticket_status(ticket_id, "closed")
+        await callback.answer("Обращение закрыто.")
+        await admin_ticket_view(callback)
+    except Exception:
+        logger.exception("Не удалось закрыть тикет")
+        await callback.answer("Не удалось закрыть обращение.", show_alert=True)
 
 
 @router.callback_query(F.data == "admin:statistics")
