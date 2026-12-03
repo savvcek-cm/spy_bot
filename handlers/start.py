@@ -21,9 +21,7 @@ logger = logging.getLogger(__name__)
 @router.message(CommandStart())
 async def start_handler(message: Message):
     """Регистрирует пользователя и показывает главное меню."""
-
     user = message.from_user
-
     if user is None:
         return
 
@@ -32,9 +30,8 @@ async def start_handler(message: Message):
 
         if message.chat.type in {ChatType.GROUP, ChatType.SUPERGROUP}:
             await message.answer(
-                "🕵️ <b>Spy Bot в групповом чате</b>\\n\\n"
-                "Здесь можно создавать публичные комнаты, "
-                "собирать игроков и запускать игры.\\n\\n"
+                "🕵️ <b>Spy Bot — игровой центр</b>\n\n"
+                "Создавай публичные комнаты, собирай игроков и начинай игру.\n\n"
                 "Выбери действие:",
                 reply_markup=play_menu_keyboard(),
                 parse_mode="HTML",
@@ -42,32 +39,25 @@ async def start_handler(message: Message):
             return
 
         await message.answer(
-            BOT_WELCOME + "\\n\\n"
-            "🎮 <b>Важно:</b> создавать комнаты и играть можно "
-            "только в групповом чате, куда добавлен Spy Bot. "
-            "Добавь бота в группу и отправь там /start.",
+            BOT_WELCOME + "\n\n"
+            "🎮 <b>Играть можно в групповом чате:</b> добавь туда @spyfol_bot "
+            "и открой игровой центр командой /start.",
             reply_markup=main_menu_keyboard(user.id),
             parse_mode="HTML",
         )
-
     except Exception:
-        logger.exception(
-            "Ошибка при обработке /start для user_id=%s",
-            user.id,
-        )
-
-        await message.answer(
-            "⚠️ Не удалось открыть главное меню. "
-            "Попробуй ещё раз немного позже."
-        )
-
+        logger.exception("Ошибка при обработке /start для user_id=%s", user.id)
+        await message.answer("⚠️ Не удалось открыть главное меню. Попробуй ещё раз позже.")
 
 
 @router.message(Command("admin"))
 async def admin_command_handler(message: Message):
-    """Открывает административную панель владельцу и сотрудникам с доступом."""
+    """Открывает административную панель только в личном чате."""
     user = message.from_user
     if user is None:
+        return
+    if message.chat.type != ChatType.PRIVATE:
+        await message.answer("Админ-панель доступна только в личном чате.")
         return
 
     from handlers.admin import is_admin
@@ -78,23 +68,18 @@ async def admin_command_handler(message: Message):
         return
 
     await message.answer(
-        "🛡 <b>Административная панель</b>\\n\\nВыбери нужный раздел.",
+        "🛡 <b>Административная панель</b>\n\nВыбери нужный раздел.",
         reply_markup=admin_main_keyboard(),
         parse_mode="HTML",
     )
 
+
 @router.message(Command("help"))
 async def help_handler(message: Message):
-    """Показывает краткую справку."""
-
     await message.answer(
         "🕵️ <b>Spy Bot — игра в шпиона.</b>\n\n"
-        "Используй кнопки главного меню, чтобы:\n"
-        "🎮 Начать игру\n"
-        "👤 Открыть профиль\n"
-        "🏆 Посмотреть рейтинг\n"
-        "🛍 Заглянуть в магазин\n"
-        "🆘 Обратиться в поддержку",
+        "Используй кнопки главного меню, чтобы открыть профиль, рейтинг, "
+        "коллекцию, магазин и поддержку.",
         reply_markup=main_menu_keyboard(message.from_user.id if message.from_user else None),
         parse_mode="HTML",
     )
