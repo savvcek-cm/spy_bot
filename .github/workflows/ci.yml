@@ -1,0 +1,81 @@
+name: Spy Bot CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      BOT_TOKEN: "123456789:TEST_TOKEN_NOT_REAL"
+      BOT_USERNAME: "spy_bot"
+      BOT_NAME: "Spy Bot CI"
+      OWNER_ID: "1"
+      ENVIRONMENT: "test"
+      DATABASE_PATH: ":memory:"
+      LOG_FILE: "/tmp/spy_bot_ci.log"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Compile every Python file
+        run: python -m compileall -q .
+      - name: Validate JSON data
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for path in sorted(Path("data").glob("*.json")):
+              with path.open(encoding="utf-8") as file:
+                  json.load(file)
+              print(f"OK {path}")
+          PY
+      - name: Validate migrations on a clean SQLite database
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = sqlite3.connect(":memory:")
+          migrations = sorted(Path("database/migrations").glob("[0-9][0-9][0-9]_*.sql"))
+          assert migrations, "No SQL migrations found"
+          for expected, path in enumerate(migrations, 1):
+              version = int(path.name.split("_", 1)[0])
+              assert version == expected, f"Migration sequence gap at {path}"
+              db.executescript(path.read_text(encoding="utf-8"))
+              print(f"OK {path}")
+          violations = db.execute("PRAGMA foreign_key_check").fetchall()
+          assert not violations, violations
+          PY
+      - name: Import every application module
+        run: |
+          python - <<'PY'
+          import importlib
+          import pkgutil
+          packages = ("database", "handlers", "keyboards", "services", "states", "utils")
+          for package_name in packages:
+              package = importlib.import_module(package_name)
+              if not hasattr(package, "__path__"):
+                  continue
+              for item in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
+                  importlib.import_module(item.name)
+                  print(f"OK {item.name}")
+          import main
+          from handlers import get_routers
+          routers = get_routers()
+          assert routers, "No handlers registered"
+          assert any(router.name == "start" for router in routers), "Start router is missing"
+          print(f"OK registered {len(routers)} routers")
+          PY
