@@ -735,3 +735,35 @@ async def remove_custom_permission(
 
     await db.commit()
     return True
+
+
+
+async def grant_custom_permission(
+    actor_id: int,
+    user_id: int,
+    permission_code: str,
+    expires_at: str | None = None,
+    note: str | None = None,
+) -> bool:
+    """Совместимый публичный API: выдать индивидуальное разрешение."""
+    return await set_custom_permission(
+        actor_id=actor_id,
+        user_id=user_id,
+        permission_code=permission_code,
+        allowed=True,
+        expires_at=expires_at,
+        note=note,
+    )
+
+
+async def revoke_custom_permission(
+    actor_id: int,
+    user_id: int,
+    permission_code: str,
+) -> bool:
+    """Совместимый публичный API: удалить индивидуальное разрешение."""
+    return await remove_custom_permission(
+        actor_id=actor_id,
+        user_id=user_id,
+        permission_code=permission_code,
+    )
