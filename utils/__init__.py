@@ -79,4 +79,5 @@ __all__ = [
     "validate_payment_amount",
     "validate_promo_code",
     "validate_category",
-    "validate_callback_data",]
+    "validate_callback_data",
+]

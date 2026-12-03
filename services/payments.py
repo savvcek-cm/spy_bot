@@ -68,7 +68,8 @@ async def create_payment(
             buyer_id,
             product_type,
             product_description,
-            amount_rub,            amount_spins,
+            amount_rub,
+            amount_spins,
             payment_method,
             status
         )

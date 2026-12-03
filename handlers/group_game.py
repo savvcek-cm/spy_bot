@@ -293,6 +293,7 @@ async def _join_room(
 
     await _show_room(callback, room_id)
 
+
 @router.callback_query(F.data.startswith("rooms:join:"))
 async def join_room_from_list(callback: CallbackQuery) -> None:
     try:

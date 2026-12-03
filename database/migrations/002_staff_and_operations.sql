@@ -445,7 +445,8 @@ ON beta_access(is_active);
 
 
 -- ------------------------------------------------------------
--- FEATURE FLAGS-- ------------------------------------------------------------
+-- FEATURE FLAGS
+-- ------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS feature_flags (
     flag_key TEXT PRIMARY KEY,

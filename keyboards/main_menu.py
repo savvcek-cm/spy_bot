@@ -31,7 +31,8 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
     )
     builder.button(
         text="🎁 Бонусы",
-        callback_data="menu:bonuses",    )
+        callback_data="menu:bonuses",
+    )
     builder.button(
         text="⚙️ Настройки",
         callback_data="menu:settings",

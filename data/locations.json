@@ -79,7 +79,8 @@
     },
     {
       "location_id": "beach",
-      "name": "Пляж",      "category_id": "nature",
+      "name": "Пляж",
+      "category_id": "nature",
       "description": "Песчаный пляж у моря",
       "is_active": true
     },

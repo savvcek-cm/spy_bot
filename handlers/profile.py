@@ -71,7 +71,8 @@ async def open_profile(callback: CallbackQuery):
 
 @router.callback_query(F.data.startswith("profile:view:"))
 async def profile_view(callback: CallbackQuery):
-    try:        user_id = int(callback.data.rsplit(":", 1)[1])
+    try:
+        user_id = int(callback.data.rsplit(":", 1)[1])
         if user_id != callback.from_user.id:
             await callback.answer("Это не твой профиль.", show_alert=True)
             return

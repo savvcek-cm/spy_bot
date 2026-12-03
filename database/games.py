@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import json
 import secrets
 import string
@@ -997,7 +998,8 @@ async def record_spy_guess(
                 AND phase = 'guessing'
           )
         """,
-        (game_id, user_id, max_attempts, game_id),    )
+        (game_id, user_id, max_attempts, game_id),
+    )
 
     await db.commit()
 

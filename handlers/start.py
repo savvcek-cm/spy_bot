@@ -51,7 +51,8 @@ async def start_handler(message: Message):
         )
 
     except Exception:
-        logger.exception(            "Ошибка при обработке /start для user_id=%s",
+        logger.exception(
+            "Ошибка при обработке /start для user_id=%s",
             user.id,
         )
 

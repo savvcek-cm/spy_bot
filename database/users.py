@@ -170,7 +170,8 @@ async def update_nickname(
     ) as cursor:
         user = await cursor.fetchone()
 
-    if user is None:        return False
+    if user is None:
+        return False
 
     await db.execute(
         """

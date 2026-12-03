@@ -76,7 +76,8 @@ async def add_spins(
 
         async with db.execute(
             "SELECT balance FROM wallets WHERE user_id = ?",
-            (user_id,),        ) as cursor:
+            (user_id,),
+        ) as cursor:
             wallet = await cursor.fetchone()
 
         if wallet is None:
