@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -181,6 +182,29 @@ class DatabaseAndGameplayTests(unittest.IsolatedAsyncioTestCase):
         await db.execute("DELETE FROM users WHERE user_id = ?", (user_id,))
         await db.commit()
         self.assertIsNone(await get_user(user_id))
+
+    async def test_database_connections_are_isolated_per_task(self) -> None:
+        parent_connection = await get_connection()
+
+        async def open_child_connection():
+            return await get_connection()
+
+        child_connection = await asyncio.create_task(open_child_connection())
+        self.assertIsNot(parent_connection, child_connection)
+
+        await parent_connection.execute(
+            "INSERT INTO users (user_id, username, first_name, display_name) "
+            "VALUES (?, ?, ?, ?)",
+            (4_000_001, "parent", "Parent", "Parent"),
+        )
+        await parent_connection.commit()
+
+        async with child_connection.execute(
+            "SELECT user_id FROM users WHERE user_id = ?",
+            (4_000_001,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        self.assertIsNotNone(row)
 
     async def test_blocked_user_cannot_join_room(self) -> None:
         owner_id, blocked_id = 3_000_001, 3_000_002
