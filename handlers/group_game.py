@@ -107,6 +107,7 @@ async def begin_room_creation(
     state: FSMContext,
 ) -> None:
     await state.clear()
+    await player_manager.register(callback.from_user)
 
     if not await player_manager.is_available(callback.from_user.id):
         await _answer_error(
@@ -278,6 +279,7 @@ async def _join_room(
     room_id: int,
 ) -> None:
     user_id = callback.from_user.id
+    await player_manager.register(callback.from_user)
 
     if not await player_manager.is_available(user_id):
         await _answer_error(
@@ -343,6 +345,7 @@ async def receive_room_code(
     message: Message,
     state: FSMContext,
 ) -> None:
+    await player_manager.register(message.from_user)
     code = (message.text or "").strip().upper()
 
     if len(code) != 6 or not code.isalnum():
