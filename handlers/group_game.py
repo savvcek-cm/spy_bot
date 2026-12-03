@@ -5,6 +5,7 @@ import logging
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
+from aiogram.exceptions import TelegramForbiddenError
 
 from database import games as game_db
 from keyboards.group_game import (
@@ -12,8 +13,12 @@ from keyboards.group_game import (
     room_actions_keyboard,
     room_creation_confirmation_keyboard,
     room_list_keyboard,
+    location_categories_keyboard,
+    locations_keyboard,
 )
 from services.player_manager import player_manager
+from services.data_loader import load_categories, load_locations
+from services.game_manager import get_game_manager, GameManagerError
 from states.game_states import CreateRoomStates, JoinRoomStates
 from utils.validators import validate_player_count, validate_room_name
 
@@ -64,7 +69,10 @@ async def _show_room(
         lines.append(f"{ready} {nickname}{owner_mark}")
 
     if is_owner and not is_started:
-        lines.extend(["", "Ты организатор этой комнаты."])
+        ready_count = sum(bool(player["is_ready"]) for player in players)
+        threshold = max(int(room["min_players"]), (len(players) * 70 + 99) // 100)
+        lines.extend(["", "Ты организатор этой комнаты.",
+            f"Готовы: <b>{ready_count}/{len(players)}</b> · для старта нужно: <b>{threshold}</b> (70%)."])
 
     if not is_member:
         lines.extend(["", "Ты пока не участник комнаты."])
@@ -368,6 +376,147 @@ async def receive_room_code(
         ),
         parse_mode="HTML",
     )
+
+
+
+@router.callback_query(F.data.startswith("room:start:"))
+async def begin_room_start(callback: CallbackQuery) -> None:
+    try:
+        room_id = int(callback.data.rsplit(":", 1)[1])
+        room = await game_db.get_room(room_id)
+        if room is None or room["status"] != "waiting":
+            await _answer_error(callback, "Комната уже недоступна.")
+            return
+        if room["owner_id"] != callback.from_user.id:
+            await _answer_error(callback, "Запустить игру может только организатор.")
+            return
+        players = await game_db.get_room_players(room_id)
+        ready_count = sum(bool(player["is_ready"]) for player in players)
+        threshold = max(int(room["min_players"]), (len(players) * 70 + 99) // 100)
+        if len(players) < int(room["min_players"]):
+            await _answer_error(callback, f"Нужно минимум {room['min_players']} игрока.")
+            return
+        if ready_count < threshold:
+            await _answer_error(callback, f"Готовы {ready_count}/{len(players)}. Для старта нужно {threshold}.")
+            return
+        data = load_categories()
+        categories = data.get("categories", []) if isinstance(data, dict) else data
+        await callback.message.edit_text(
+            "🗺 <b>Выбор локации</b>\n\nВыбери категорию:",
+            reply_markup=location_categories_keyboard(categories, room_id),
+            parse_mode="HTML",
+        )
+        await callback.answer()
+    except Exception:
+        logger.exception("Ошибка подготовки запуска комнаты")
+        await _answer_error(callback, "Не удалось открыть выбор локации.")
+
+
+@router.callback_query(F.data.startswith("room:category:"))
+async def choose_location_category(callback: CallbackQuery) -> None:
+    try:
+        _, _, room_id_raw, category_id = callback.data.split(":", 3)
+        room_id = int(room_id_raw)
+        room = await game_db.get_room(room_id)
+        if room is None or room["owner_id"] != callback.from_user.id or room["status"] != "waiting":
+            await _answer_error(callback, "Нет доступа к этой комнате.")
+            return
+        data = load_locations()
+        locations = data.get("locations", []) if isinstance(data, dict) else data
+        selected = [item for item in locations if item.get("category_id") == category_id and item.get("is_active", True)]
+        if not selected:
+            await _answer_error(callback, "В этой категории пока нет локаций.")
+            return
+        cat_data = load_categories()
+        categories = cat_data.get("categories", []) if isinstance(cat_data, dict) else cat_data
+        category = next((item for item in categories if item.get("category_id") == category_id), None)
+        title = category.get("title", "Локации") if category else "Локации"
+        await callback.message.edit_text(
+            f"📍 <b>{title}</b>\n\nВыбери место:",
+            reply_markup=locations_keyboard(selected, room_id, category_id),
+            parse_mode="HTML",
+        )
+        await callback.answer()
+    except Exception:
+        logger.exception("Ошибка выбора категории")
+        await _answer_error(callback, "Не удалось загрузить локации.")
+
+
+@router.callback_query(F.data.startswith("room:location:"))
+async def start_room_game(callback: CallbackQuery) -> None:
+    try:
+        _, _, room_id_raw, location_id = callback.data.split(":", 3)
+        room_id = int(room_id_raw)
+        room = await game_db.get_room(room_id)
+        if room is None or room["owner_id"] != callback.from_user.id or room["status"] != "waiting":
+            await _answer_error(callback, "Нет доступа к запуску этой комнаты.")
+            return
+        loc_data = load_locations()
+        locations = loc_data.get("locations", []) if isinstance(loc_data, dict) else loc_data
+        location = next((item for item in locations if item.get("location_id") == location_id and item.get("is_active", True)), None)
+        if location is None:
+            await _answer_error(callback, "Локация не найдена.")
+            return
+        players = await game_db.get_room_players(room_id)
+        ready_count = sum(bool(player["is_ready"]) for player in players)
+        threshold = max(int(room["min_players"]), (len(players) * 70 + 99) // 100)
+        if len(players) < int(room["min_players"]) or ready_count < threshold:
+            await _answer_error(callback, "Условия старта изменились. Обнови комнату.")
+            return
+
+        unavailable = []
+        for player in players:
+            try:
+                await callback.bot.send_message(
+                    player["user_id"],
+                    "🕵️ Spy Bot: проверка личного чата перед запуском. Сейчас начнётся раздача ролей.",
+                )
+            except TelegramForbiddenError:
+                unavailable.append(str(player["user_id"]))
+            except Exception:
+                logger.exception("Не удалось проверить личный чат user_id=%s", player["user_id"])
+                unavailable.append(str(player["user_id"]))
+        if unavailable:
+            await callback.message.edit_text(
+                "⚠️ <b>Не удалось запустить игру</b>\n\n"
+                "Эти игроки должны открыть личный чат с ботом и нажать /start:\n"
+                + "\n".join(f"• <code>{item}</code>" for item in unavailable)
+                + "\n\nПосле этого повтори запуск.",
+                parse_mode="HTML",
+                reply_markup=room_actions_keyboard(room_id, is_owner=True, is_member=True),
+            )
+            await callback.answer()
+            return
+
+        game_id = await get_game_manager().create_game(
+            room_id=room_id,
+            location_id=location_id,
+            location_name=location["name"],
+            spy_count=1,
+        )
+        game_players = await game_db.get_game_players(game_id)
+        for player in game_players:
+            if player["role"] == "spy":
+                role_text = "🕵️ <b>ТВОЯ РОЛЬ: ШПИОН</b>\n\nТы не знаешь секретную локацию. Не выдай себя и попробуй вычислить место."
+            else:
+                role_text = f"🟢 <b>ТВОЯ РОЛЬ: МИРНЫЙ ЖИТЕЛЬ</b>\n\nСекретная локация: <b>{location['name']}</b>\nОбщайся с другими и вычисли шпиона."
+            await callback.bot.send_message(
+                player["user_id"],
+                f"🎮 <b>Игра началась!</b>\n\n{role_text}",
+                parse_mode="HTML",
+            )
+        await callback.message.edit_text(
+            "🚀 <b>Игра запущена!</b>\n\n"
+            f"Игроков: <b>{len(players)}</b>. Роли отправлены в личные сообщения.",
+            parse_mode="HTML",
+        )
+        await callback.answer("Игра началась!")
+    except (ValueError, GameManagerError) as error:
+        logger.warning("Не удалось запустить игру: %s", error)
+        await _answer_error(callback, str(error)[:180])
+    except Exception:
+        logger.exception("Ошибка запуска игры")
+        await _answer_error(callback, "Не удалось запустить игру.")
 
 
 @router.callback_query(F.data.startswith("room:refresh:"))
