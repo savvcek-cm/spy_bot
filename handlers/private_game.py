@@ -86,7 +86,7 @@ async def leave_game(callback: CallbackQuery):
         )
 
 
-@router.callback_query(F.data.regexp(r"^game:guess:\\d+$"))
+@router.callback_query(F.data.regexp(r"^game:guess:\d+$"))
 async def begin_spy_guess(
     callback: CallbackQuery,
     state: FSMContext,
@@ -187,7 +187,7 @@ async def cancel_spy_guess(
 
 
 
-@router.callback_query(F.data.regexp(r"^game:status:\\d+$"))
+@router.callback_query(F.data.regexp(r"^game:status:\d+$"))
 async def show_game_status(callback: CallbackQuery):
     try:
         game_id = int(callback.data.rsplit(":", 1)[1])
