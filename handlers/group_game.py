@@ -511,7 +511,7 @@ async def start_room_game(callback: CallbackQuery) -> None:
             await callback.bot.send_message(
                 player["user_id"],
                 f"🎮 <b>Игра началась!</b>\n\n{role_text}",
-                reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=(role == "spy")),
+                reply_markup=game_main_keyboard(game_id, can_vote=False, can_guess=False),
                 parse_mode="HTML",
             )
         await callback.message.edit_text(
