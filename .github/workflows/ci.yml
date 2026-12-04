@@ -1,10 +1,8 @@
 name: Spy Bot CI
 
+# CI is paused to conserve GitHub Actions minutes.
+# Run manually with workflow_dispatch when development resumes.
 on:
-  push:
-    branches: [main, rebuild/full-gameplay-admin-media, rebuild/release-candidate, design/monochrome-menus-photo-pack]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
