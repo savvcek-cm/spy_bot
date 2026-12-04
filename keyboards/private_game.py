@@ -103,35 +103,8 @@ def vote_confirmation_keyboard(
     return builder.as_markup()
 
 
-def spy_guess_confirmation_keyboard(
-    game_id: int,
-) -> InlineKeyboardMarkup:
+def game_result_keyboard(game_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-
-    builder.button(
-        text="✓ Подтвердить",
-        callback_data=f"game:guess_confirm:{game_id}",
-    )
-    builder.button(
-        text="← Изменить ответ",
-        callback_data=f"game:guess:{game_id}",
-    )
-
-    builder.adjust(1)
-    return builder.as_markup()
-
-
-def game_result_keyboard(
-    game_id: int,
-    can_play_again: bool = True,
-) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-
-    if can_play_again:
-        builder.button(
-            text="↻ Сыграть ещё раз",
-            callback_data=f"game:rematch:{game_id}",
-        )
 
     builder.button(
         text="▤ Моя статистика",

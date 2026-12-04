@@ -40,12 +40,6 @@ def shop_keyboard():
             ],
             [
                 InlineKeyboardButton(
-                    text="👑 VIP",
-                    callback_data="shop:vip",
-                )
-            ],
-            [
-                InlineKeyboardButton(
                     text="⬅️ Главное меню",
                     callback_data="menu:home",
                 )

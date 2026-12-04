@@ -126,7 +126,7 @@ async def _submit(callback: CallbackQuery, game_id: int, target_id: int | None, 
                     await callback.bot.send_message(
                         player["user_id"],
                         message,
-                        reply_markup=game_result_keyboard(game_id, can_play_again=False) if finished else None,
+                        reply_markup=game_result_keyboard(game_id) if finished else None,
                         parse_mode="HTML",
                     )
                 except Exception:
